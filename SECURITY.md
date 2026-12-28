@@ -1,12 +1,13 @@
 # Security and privacy
 
-This pre-release tool performs local, individual-system baseline configuration checks. It is not an endpoint detection and response system, malware scanner, forensic toolkit, or compliance certification.
+HTL Security Toolkit v1.0 performs local, read-only, individual-system baseline configuration checks and inventory. It is not an endpoint detection and response system, malware scanner, vulnerability scanner, forensic toolkit, or compliance certification.
 
 - Run only on systems you own or have authorization to inspect.
-- No admin elevation is requested; access errors remain unavailable.
-- No telemetry, network probes, or remote collection are intentionally performed by the toolkit.
+- Use a trusted Python installation, Windows PowerShell installation and extraction folder.
+- No administrator elevation is requested; access or feature errors remain unavailable.
+- No application-initiated network probes, remote collection, or telemetry are implemented.
 - Reports may include internal addresses, DNS servers, device models, and startup locations. Keep them private. Do not attach actual reports to GitHub issues or pull requests.
-- Reproduce bugs using `--demo` or sanitized synthetic fixtures whenever possible.
-- Do not publish a vulnerability that could expose a user's data; contact the repository maintainer privately once a private reporting channel is configured.
+- Reproduce ordinary bugs using `--demo` or sanitized synthetic fixtures whenever possible.
+- Report security-sensitive concerns privately to the maintainer; do not post exploit details, real reports, credentials, or private data in public issues. A private vulnerability-reporting channel should be enabled before public distribution.
 
-We have not performed an independent security audit. Public distribution is gated on acceptance testing and license approval.
+There has not been an independent security audit. Automated tests and report validation do not establish the security of your system or the absence of vulnerabilities in the toolkit.

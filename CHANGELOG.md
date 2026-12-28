@@ -1,17 +1,15 @@
 # Changelog
 
-## 1.0 - private preview
+## 1.0 - release candidate
 
-- Original Python/Tkinter desktop interface with PowerShell read-only data collectors.
-- Eight data sections covering system health, network configuration, TCP states, firewall profiles, Microsoft Defender, registered antivirus, startup inventory and process inventory.
-- Local HTML and JSON exports; synthetic demo mode; headless CLI mode.
-- Narrow rule-based review findings and explicit unavailable-data handling.
-- Six initial automated tests passed.
-- First Windows GUI demo and live baseline completed on the first authorized Windows lab PC: all eight sections returned data; eleven checks reported OK, with no review or unknown results.
+- Original Python/Tkinter desktop interface and eight read-only Windows PowerShell data collectors.
+- Six GUI tabs: Overview, System, Network, Security, Startup, Processes.
+- Narrow rule-based review findings with explicit unavailable and unknown states.
+- Local HTML and JSON exports, synthetic demo mode, and a headless CLI.
+- Privacy-preserving report-pair validator; ten automated unit tests.
+- CI testing on Windows and Ubuntu with Python 3.10 and 3.13.
+- Functional testing on two Windows workstations; matched live HTML/JSON report validation on the second device.
+- Source distribution requiring Python 3.10+ with Tkinter and Windows PowerShell.
+- No telemetry, network probes, auto-remediation, privilege escalation, or malware-detection claims.
 
-### Repository preparation (unreleased)
-
-- Added a private acceptance-test checklist, report-pair validator and four additional tests (10 local unit tests passed).
-- Added test workflow, contribution and security guidance, issue templates, changelog, and report exclusion rules.
-- Live HTML and JSON report-pair consistency validated; individual GUI tabs and second-device testing remain pending.
-- Public release and license selection remain pending.
+The candidate remains private until acceptance and publication approval. No runtime version changes were made during the documentation and packaging review.

@@ -1,86 +1,87 @@
 # Hassan Tech Labs | Security Toolkit v1.0
 
-**Status:** Windows preview, pending live hardware validation. Original local endpoint baseline and network diagnostics tool. No administrative elevation, installer, cloud account, package installation, outbound network calls, telemetry, or changes to security settings are required.
+**Status: release candidate.** A local, read-only Windows endpoint configuration baseline and network inventory tool. This is not a malware scanner, an EDR product, a vulnerability scanner, a forensic toolkit, or a security certification.
 
-## Quick start (Windows lab PC)
+## Quick start
 
-Requirements: Windows 10/11 with Windows PowerShell, Python 3.10+ (including Tkinter). Extract the ZIP to a folder you trust, review the source, then double-click `Launch-HTL.cmd`. Alternatively:
+Requirements: Windows 10/11, Windows PowerShell, and Python 3.10+ with Tkinter. Use a trusted Python and Windows PowerShell installation. Extract the source ZIP into a folder you trust and review it before running. No installer, third-party Python package, administrator elevation, cloud account, telemetry, or application-initiated network calls are required.
 
-```powershell
-py -3 .\htl_security_toolkit.py
-```
+1. Double-click `Launch-HTL.cmd`, or run:
 
-The interface runs a baseline automatically. Run it again using **Run baseline**. Export a local HTML or JSON report using **Export report**.
+   ```powershell
+   py -3 .\htl_security_toolkit.py
+   ```
 
-### Preview with synthetic data
+2. The overview and five detail tabs automatically populate from a baseline scan. Use **Run baseline** to refresh.
+3. Use **Export report** to save HTML or JSON locally. Keep real reports private. Export both formats from the same baseline without running another scan between exports if you want to compare them.
+
+### Synthetic demo (no endpoint queries)
 
 ```powershell
 py -3 .\htl_security_toolkit.py --demo
 ```
 
-The synthetic demo uses illustrative data, including a deliberately disabled firewall profile. It never queries your Windows machine.
+Demo mode uses illustrative data, including a deliberately disabled public firewall profile. The warning is intentional, not a finding on your computer.
 
-### Headless report
+### Headless reporting
 
 ```powershell
 py -3 .\htl_security_toolkit.py --scan --output .\HTL-Report.html
 py -3 .\htl_security_toolkit.py --scan --output .\HTL-Report.json
 ```
 
+Each command performs an independent scan. To validate a matched HTML/JSON pair, export both formats from the same GUI snapshot.
+
+```powershell
+py -3 .\validate_reports.py "path\to\report.json" --html "path\to\report.html"
+```
+
+The validator checks report structure, findings, and matching rendered rows; it does not verify real-world security.
+
 ## What is collected
 
-| Module | Local data |
+| Data section | Local information |
 |---|---|
-| System | OS, build, model, memory, uptime, local disk capacity |
-| Network | Active interface names, IPv4, gateway, DNS configuration |
-| TCP | Connection-state counts only, no remote addresses or payloads |
-| Security | Firewall profile status, Microsoft Defender status and signature age, registered antivirus product names |
-| Startup | Startup entry names and locations; command lines omitted |
-| Processes | 35 most frequent process names and instance counts |
+| System | OS, build, architecture, model, memory, uptime and disk capacity |
+| Network | Interface names, IPv4, gateway and DNS configuration |
+| TCP | Connection-state counts; no remote addresses or payloads |
+| Firewall | Profile enablement and default inbound action |
+| Microsoft Defender | Antivirus, real-time and behavior-monitor status, signature age and mode |
+| Registered antivirus | Registered product names |
+| Startup | Entry names and locations; command lines omitted |
+| Processes | Up to 35 frequent process names and instance counts |
 
-The program uses read-only PowerShell/CIM queries in parallel, with 35-second per-query timeouts. Missing or blocked queries remain **Unavailable**. It does not bypass access controls or request administrator privileges.
+Read-only PowerShell/CIM queries run in parallel with a 35-second timeout per query. Missing or blocked results are marked **Unavailable**. No access-control bypass or auto-remediation is implemented.
 
-## Interpreting results
+## Interpreting findings
 
-- **OK:** Only the specific reported check met its narrow rule; does not establish device security.
-- **Review:** A disabled firewall/Defender feature, stale Defender signatures (over 7 days), or low free space (under 10%). These are initial heuristic thresholds, not policy compliance rules.
-- **Unknown:** A status was unavailable or ambiguous. A disabled Defender feature may be expected with another antivirus or organizational management.
-- Startup, process and network inventories are informational. Nothing is labeled malware merely because it appears in an inventory.
-- No malware, spyware, forensic compromise or intrusion detection capability is claimed.
-- Reports can include local network settings, device models and startup paths. Keep them private or redact before sharing.
+- **OK:** A specific reported value met a narrow rule. This does not mean your device is secure.
+- **Review:** A reported firewall/Defender feature is disabled, signatures are older than seven days, or disk free space is under 10%. These are initial heuristic thresholds, not organizational policy or compliance requirements.
+- **Unknown:** A value was missing, unavailable, or ambiguous. Defender may be disabled intentionally when another antivirus or organizational policy manages protection.
+- Network, startup, and process inventories are informational; they are not malware classifications.
 
-## Test plan
+An organization may restrict some queries. Do not change settings or bypass access controls to make a scan pass. Use only on systems you own or are authorized to inspect.
 
-Run on a personally owned lab machine, not a production-managed endpoint, before wider release:
+## Privacy and limitations
 
-1. Start in demo mode; confirm the demo banner and review finding.
-2. Run a real scan without elevation; allow up to roughly 70 seconds depending on queries.
-3. Compare OS and uptime with Task Manager, local network configuration with `ipconfig`, and security status with Windows Security.
-4. Confirm each missing query shows **Unavailable**, not a false OK.
-5. Export HTML and JSON; verify both are local and open correctly.
-6. Close and relaunch the application. Confirm settings have not been changed.
-7. Validate on at least two Windows installations before publishing.
+Actual reports may include device models, internal network settings and startup locations. Export privately; never attach raw reports to public GitHub issues or social media. Report bugs using demo mode or sanitized fixtures. The toolkit is a Python source distribution, not a signed Windows executable or installer. Live collection is Windows-only; Linux and macOS are not supported for live collection.
 
-Automated tests (synthetic fixtures; no host scan):
+## Validation
+
+- Synthetic unit tests and automated CI cover Python 3.10/3.13 on Windows and Ubuntu.
+- Two Windows workstations have passed functional GUI and report generation tests; the second also passed all ten local unit tests and matched HTML/JSON validation.
+- Synthetic CI and report validation do not establish live endpoint security, accuracy of every collector, or universal Windows compatibility. See the [acceptance checklist](docs/ACCEPTANCE-TEST.md) for the recorded evidence and remaining release checks.
+
+Run the tests locally with:
 
 ```powershell
 py -3 -m unittest discover -v
 ```
 
+See [security and privacy](SECURITY.md), [contributing](CONTRIBUTING.md), and [changelog](CHANGELOG.md).
+
 ## Roadmap
 
-- v1.1: benchmark & validate on two authorized Windows lab PCs; improve diagnostics and report redaction.
-- v1.2: add opt-in connectivity checks and process details with clear privacy controls.
-- v2: native cross-platform collectors for Linux and macOS.
-
-This is a private pre-release for Hassan Tech Labs testing. Public release has not been authorized. Choose the open-source license and review publication content before releasing.
-
-## Repository preparation
-
-- [Acceptance checklist](docs/ACCEPTANCE-TEST.md) (including the first-device test record).
-- [GitHub setup](docs/GITHUB-SETUP.md) and pending license decision.
-- [Security and privacy](SECURITY.md), [contribution guidelines](CONTRIBUTING.md), and [changelog](CHANGELOG.md).
-- Run `python validate_reports.py path/to/report.json --html path/to/report.html` to check a matched export pair without displaying endpoint data.
-- Git ignores common report formats and snapshots. Still review every staged file; ignore rules do not protect a file already tracked or deliberately force-added.
-
-The application behavior is unchanged from the tested v1.0 prototype; only trailing whitespace was cleaned from the source. The additional validator and repository configuration are part of the GitHub-ready private preview.
+- v1.1: improved diagnostics and report redaction.
+- v1.2: opt-in connectivity checks and process details with privacy controls.
+- v2: explore native Linux and macOS collectors.
