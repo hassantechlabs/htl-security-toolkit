@@ -52,9 +52,12 @@
 - [x] Second-device authorization and final acceptance checks confirmed by tester (refresh timestamp, independent field comparison, HTML opening).
 - [x] Initial automated CI workflow successful on the remote repository (four Windows/Ubuntu jobs; synthetic tests).
 - [x] Initial remote tracked file list reviewed; no raw reports, credentials, or screenshots included. Recheck before public release.
-- [ ] Maintainer has approved a license and public release.
+- [x] Maintainer approved MIT license and the right to distribute the original toolkit source (2026-12-28).
 - [x] Release-candidate README and release notes prepared with requirements and limitations.
 - [x] Candidate documentation commit CI successful (four matrix jobs; synthetic tests).
 - [x] Candidate source archive smoke tested (ten unit tests passed after extraction; no raw reports included).
-- [ ] Verify commit-author metadata privacy and configure private vulnerability reporting before making the repository public.
-- [ ] Finalize the approved license, release ZIP and SHA-256 checksum; obtain publication approval.
+- [ ] Verify commit-author and committer metadata privacy before visibility changes.
+- [ ] Enable private vulnerability reporting at public launch (GitHub availability is limited to public repositories).
+- [x] Apply approved MIT license to source and documentation.
+- [ ] Verify final source ZIP, SHA-256 checksum and final candidate CI.
+- [ ] Obtain explicit maintainer approval to publish.

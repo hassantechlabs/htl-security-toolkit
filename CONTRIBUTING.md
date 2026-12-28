@@ -12,4 +12,4 @@
 
 For bugs, include version, OS family/build, expected behavior, actual behavior, and sanitized steps. Report private security issues using the guidance in [SECURITY.md](SECURITY.md).
 
-Contributions and public redistribution remain subject to the approved project license.
+Contributions and redistribution are subject to the [MIT License](LICENSE).

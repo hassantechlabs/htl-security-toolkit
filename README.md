@@ -1,6 +1,6 @@
 # Hassan Tech Labs | Security Toolkit v1.0
 
-**Status: release candidate.** A local, read-only Windows endpoint configuration baseline and network inventory tool. This is not a malware scanner, an EDR product, a vulnerability scanner, a forensic toolkit, or a security certification.
+**Version 1.0 | MIT License.** A local, read-only Windows endpoint configuration baseline and network inventory tool. This is not a malware scanner, an EDR product, a vulnerability scanner, a forensic toolkit, or a security certification.
 
 ## Quick start
 
@@ -69,8 +69,8 @@ Actual reports may include device models, internal network settings and startup 
 ## Validation
 
 - Synthetic unit tests and automated CI cover Python 3.10/3.13 on Windows and Ubuntu.
-- Two Windows workstations have passed functional GUI and report generation tests; the second also passed all ten local unit tests and matched HTML/JSON validation.
-- Synthetic CI and report validation do not establish live endpoint security, accuracy of every collector, or universal Windows compatibility. See the [acceptance checklist](docs/ACCEPTANCE-TEST.md) for the recorded evidence and remaining release checks.
+- Two Windows workstations have passed functional GUI and report generation tests; the second also passed all ten local unit tests, baseline refresh, matched HTML/JSON validation and independent Windows field comparisons.
+- Synthetic CI and report validation do not establish live endpoint security, accuracy of every collector, or universal Windows compatibility. See the [acceptance checklist](docs/ACCEPTANCE-TEST.md) for the recorded evidence and release checks.
 
 Run the tests locally with:
 
@@ -79,6 +79,10 @@ py -3 -m unittest discover -v
 ```
 
 See [security and privacy](SECURITY.md), [contributing](CONTRIBUTING.md), and [changelog](CHANGELOG.md).
+
+## License
+
+Distributed under the [MIT License](LICENSE). The software is provided as-is, without warranty. No third-party Python packages are required.
 
 ## Roadmap
 

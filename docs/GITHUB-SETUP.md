@@ -26,8 +26,8 @@ Review the complete staged file list before committing. Only source, test, docum
 
 ## License decision
 
-We propose considering the MIT license for a future public release. No license has been applied yet; the owner must approve the license and confirm that all included work can be distributed. Do not describe the project as open source or make it public until this decision is made. Keep private until the acceptance gates are satisfied.
+The maintainer approved the MIT license for the original HTL Security Toolkit source. See [LICENSE](../LICENSE). The repository remains private until explicit publication approval.
 
 ## Public release (later)
 
-After explicit maintainer approval: add the approved license, review documentation, confirm CI status and actual Windows acceptance, publish a versioned pre-release or release tag, and prepare an original demo video using synthetic data only.
+Before visibility changes, review all reachable commits and branches for sensitive content and confirm author/committer metadata is appropriate for public disclosure. Verify the final source ZIP and its SHA-256 checksum, review CI and acceptance evidence, and obtain explicit maintainer approval. At public launch, enable GitHub private vulnerability reporting, then publish a `v1.0` release with the source ZIP and checksum. Prepare original demo footage using synthetic data only.

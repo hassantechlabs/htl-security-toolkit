@@ -1,4 +1,4 @@
-# HTL Security Toolkit v1.0 — release notes draft
+# HTL Security Toolkit v1.0
 
 HTL Security Toolkit is a local Windows baseline review utility from Hassan Tech Labs. It helps users inspect eight categories of system and network configuration, review limited rule-based findings, and export a local snapshot as HTML or JSON.
 
@@ -8,7 +8,7 @@ HTL Security Toolkit is a local Windows baseline review utility from Hassan Tech
 - Read-only local data collectors for system health, network configuration, TCP state counts, firewall profiles, Microsoft Defender, registered antivirus, startup entries and processes.
 - Clearly labeled synthetic demo mode and headless CLI.
 - HTML and JSON reporting and a report-pair validator.
-- Unit tests, documentation and privacy guidance.
+- Ten automated unit tests, documentation, privacy guidance, and the MIT License.
 
 ## System requirements
 
@@ -22,6 +22,10 @@ This utility is a configuration snapshot, not a malware scanner or a security ce
 
 Extract the archive to a trusted local folder. Review the included source, then run `Launch-HTL.cmd` or `py -3 .\htl_security_toolkit.py`. Add `--demo` to explore synthetic data only.
 
-## Release status
+## License and verification
 
-Draft: publish only after the maintainer confirms final acceptance results, license, security reporting channel, package/checksum, and publication approval.
+MIT License; see [LICENSE](../LICENSE). The source archive is distributed with a SHA-256 checksum. Verify the archive before extraction. This is not a signed executable or installer.
+
+## Validation
+
+Two Windows workstations completed functional GUI and report testing. The second also passed all ten unit tests, matched local report validation, baseline refresh and independent Windows field comparisons. Automated tests passed on Windows and Ubuntu for Python 3.10 and 3.13. These tests do not establish that the toolkit is secure or that all Windows configurations are supported.
