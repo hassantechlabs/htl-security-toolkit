@@ -1,0 +1,26 @@
+# Python and local development
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+.vscode/
+.idea/
+.env
+.env.*
+# Local diagnostic exports: never commit them.
+reports/
+*.html
+*.json
+*.csv
+*.log
+*.zip
+# Windows metadata and screenshots
+Thumbs.db
+Desktop.ini
+*.webp
+*.png
+*.jpg
+*.jpeg

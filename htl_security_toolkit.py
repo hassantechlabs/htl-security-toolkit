@@ -1,0 +1,389 @@
+"""Hassan Tech Labs | Security Toolkit | v1.0 (Windows preview).
+Read-only local baseline review. Python 3.10+; Windows PowerShell 5.1.
+"""
+from __future__ import annotations
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
+import html
+import json
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+from typing import Any
+
+VERSION = "1.0"
+SECTIONS = {
+    "system": ("System health", r"""
+$o = Get-CimInstance Win32_OperatingSystem
+$c = Get-CimInstance Win32_ComputerSystem
+$disks = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object {
+    [pscustomobject]@{drive=$_.DeviceID; total_gb=[math]::Round($_.Size/1GB,1); free_gb=[math]::Round($_.FreeSpace/1GB,1)}
+})
+[pscustomobject]@{os=$o.Caption; build=$o.BuildNumber; architecture=$o.OSArchitecture;
+    manufacturer=$c.Manufacturer; model=$c.Model; memory_gb=[math]::Round($c.TotalPhysicalMemory/1GB,1);
+    uptime_hours=[math]::Round(((Get-Date)-$o.LastBootUpTime).TotalHours,1); disks=$disks}
+"""),
+    "network": ("Network adapters", r"""
+@(Get-NetIPConfiguration | ForEach-Object {
+    [pscustomobject]@{adapter=$_.InterfaceAlias;
+        ipv4=@($_.IPv4Address | ForEach-Object {$_.IPAddress});
+        gateway=@($_.IPv4DefaultGateway | ForEach-Object {$_.NextHop});
+        dns=@($_.DNSServer | ForEach-Object {$_.ServerAddresses} | Where-Object {$_})}
+})
+"""),
+    "connections": ("TCP activity", r"""
+@(Get-NetTCPConnection | Group-Object State | Sort-Object Name | ForEach-Object {
+    [pscustomobject]@{state=[string]$_.Name; count=$_.Count}
+})
+"""),
+    "firewall": ("Firewall profiles", r"""
+@(Get-NetFirewallProfile | Select-Object @{n='profile';e={$_.Name}}, @{n='enabled';e={[string]$_.Enabled}},
+ @{n='inbound_default';e={[string]$_.DefaultInboundAction}})
+"""),
+    "defender": ("Microsoft Defender", r"""
+$d = Get-MpComputerStatus
+[pscustomobject]@{antivirus_enabled=$d.AntivirusEnabled; realtime_enabled=$d.RealTimeProtectionEnabled;
+    behavior_monitor_enabled=$d.BehaviorMonitorEnabled; signatures_age_days=$d.AntivirusSignatureAge;
+    engine_version=$d.AMEngineVersion; running_mode=$d.AMRunningMode}
+"""),
+    "antivirus": ("Registered antivirus", r"""
+@(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct |
+  Select-Object @{n='product';e={$_.displayName}})
+"""),
+    "startup": ("Startup inventory", r"""
+@(Get-CimInstance Win32_StartupCommand | Sort-Object Name |
+  Select-Object @{n='name';e={$_.Name}}, @{n='location';e={$_.Location}})
+"""),
+    "processes": ("Process inventory", r"""
+@(Get-Process | Group-Object ProcessName | Sort-Object Count -Descending | Select-Object -First 35 |
+  ForEach-Object {[pscustomobject]@{name=$_.Name; instances=$_.Count}})
+"""),
+}
+DEMO = {
+    "system": {"os":"Windows 11 Pro","build":"26100","architecture":"64-bit","manufacturer":"Example","model":"Demo workstation","memory_gb":32,"uptime_hours":5.8,"disks":[{"drive":"C:","total_gb":476.9,"free_gb":181.2}]},
+    "network":[{"adapter":"Ethernet","ipv4":["192.0.2.10"],"gateway":["192.0.2.1"],"dns":["192.0.2.53"]}],
+    "connections":[{"state":"Established","count":12},{"state":"Listen","count":8},{"state":"TimeWait","count":4}],
+    "firewall":[{"profile":"Domain","enabled":"True","inbound_default":"NotConfigured"},{"profile":"Private","enabled":"True","inbound_default":"Block"},{"profile":"Public","enabled":"False","inbound_default":"Block"}],
+    "defender":{"antivirus_enabled":True,"realtime_enabled":True,"behavior_monitor_enabled":True,"signatures_age_days":1,"engine_version":"DEMO","running_mode":"Normal"},
+    "antivirus":[{"product":"Microsoft Defender Antivirus"}],
+    "startup":[{"name":"Example Sync","location":"HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"}],
+    "processes":[{"name":"explorer","instances":1},{"name":"browser","instances":7},{"name":"svchost","instances":22}],
+}
+
+
+def _timestamp() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def parse_powershell_json(raw: str) -> Any:
+    """The collector wraps output in a single JSON object to preserve empty arrays."""
+    envelope = json.loads(raw.lstrip("\ufeff").strip())
+    if not isinstance(envelope, dict) or "data" not in envelope:
+        raise ValueError("Unexpected collector response")
+    return envelope["data"]
+
+
+def read_section(executable: str, name: str) -> dict:
+    title, script = SECTIONS[name]
+    wrapper = (
+        "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; "
+        "[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); "
+        "$data = @(& {\n" + script + "\n}); "
+        + ("if ($data.Count -ne 1) {throw 'Expected exactly one result'}; $data=$data[0]; " if name in ("system","defender") else "")
+        + "[pscustomobject]@{data=$data} | ConvertTo-Json -Depth 8 -Compress"
+    )
+    try:
+        proc = subprocess.run(
+            [executable, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", wrapper],
+            capture_output=True, encoding="utf-8", errors="replace", timeout=35,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            check=False,
+        )
+        if proc.returncode:
+            return {"title":title,"status":"unavailable","detail":"Windows query did not complete; access, feature availability, or policy may be responsible."}
+        result = parse_powershell_json(proc.stdout)
+        if name in ("system","defender") and not isinstance(result, dict):
+            raise ValueError("Expected an object")
+        if name not in ("system","defender") and not isinstance(result, list):
+            raise ValueError("Expected an array")
+        return {"title":title,"status":"collected","data":result}
+    except subprocess.TimeoutExpired:
+        return {"title":title,"status":"unavailable","detail":"Query timed out after 35 seconds."}
+    except (OSError, ValueError, TypeError):
+        return {"title":title,"status":"unavailable","detail":"The local query could not be started or returned an unreadable result."}
+
+
+def collect(demo: bool = False) -> dict:
+    result = {"version":VERSION,"timestamp":_timestamp(),"mode":"demo" if demo else "local",
+              "sections":{}}
+    if demo:
+        result["sections"] = {name:{"title":title,"status":"collected","data":DEMO[name]}
+                              for name,(title,_) in SECTIONS.items()}
+    elif platform.system() != "Windows":
+        raise RuntimeError("Live collection requires Windows. Use --demo to explore synthetic data.")
+    else:
+        ps = shutil.which("powershell.exe")
+        if not ps:
+            raise RuntimeError("Windows PowerShell was not found.")
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futures = {pool.submit(read_section,ps,name):name for name in SECTIONS}
+            for future in as_completed(futures):
+                result["sections"][futures[future]] = future.result()
+        result["sections"] = {name:result["sections"][name] for name in SECTIONS}
+    result["findings"] = findings(result)
+    return result
+
+
+def data(report: dict, key: str, fallback: Any = None) -> Any:
+    section = report.get("sections",{}).get(key,{})
+    return section.get("data", fallback) if section.get("status") == "collected" else fallback
+
+
+def findings(report: dict) -> list[dict]:
+    out = []
+    def add(state, item, description):
+        out.append({"status":state,"item":item,"description":description})
+    fw = data(report,"firewall")
+    if not fw:
+        add("Unknown","Firewall profiles","No profile data was available.")
+    else:
+        for profile in fw:
+            enabled = str(profile.get("enabled","")).lower()
+            name = str(profile.get("profile","Unknown"))
+            if enabled == "true":
+                add("OK",f"{name} firewall","Profile is reported enabled.")
+            elif enabled == "false":
+                add("Review",f"{name} firewall","Profile is reported disabled. Check your approved network policy.")
+            else:
+                add("Unknown",f"{name} firewall","Profile status could not be determined.")
+    defender = data(report,"defender")
+    if not defender:
+        add("Unknown","Microsoft Defender","Defender status unavailable; another security product may be managing protection.")
+    else:
+        for key,label in (("antivirus_enabled","Defender antivirus"),("realtime_enabled","Defender real-time protection"),
+                          ("behavior_monitor_enabled","Defender behavior monitoring")):
+            value = defender.get(key)
+            if value is True:
+                add("OK",label,"Reported enabled.")
+            elif value is False:
+                add("Review",label,"Reported disabled. Check whether another antivirus or policy manages this setting.")
+            else:
+                add("Unknown",label,"Status not reported.")
+        age = defender.get("signatures_age_days")
+        if isinstance(age,(int,float)) and not isinstance(age,bool) and 0 <= age <= 36500:
+            add("Review" if age > 7 else "OK","Defender signatures",f"Reported age: {age} days. Review if older than 7 days.")
+        else:
+            add("Unknown","Defender signatures","Signature age not available.")
+    system = data(report,"system",{}) or {}
+    disks = system.get("disks") or []
+    if not disks:
+        add("Unknown","Disk capacity","No local disk capacity was available.")
+    for disk in disks:
+        total, free = disk.get("total_gb"), disk.get("free_gb")
+        if isinstance(total,(int,float)) and isinstance(free,(int,float)) and total > 0:
+            pct = 100*free/total
+            add("Review" if pct < 10 else "OK",f"{disk.get('drive','Disk')} free space",
+                f"{pct:.1f}% free. Review below 10%.")
+        else:
+            add("Unknown",str(disk.get("drive","Disk")),"Disk capacity could not be calculated.")
+    return out
+
+
+def detail_rows(report: dict, key: str) -> list[tuple[str,str]]:
+    section = report["sections"].get(key,{})
+    if section.get("status") != "collected":
+        return [("Unavailable",section.get("detail","No data"))]
+    obj = section.get("data")
+    def val(v):
+        if isinstance(v,list):
+            return ", ".join(map(str,v)) if v else "None reported"
+        if v is None:
+            return "Not reported"
+        if isinstance(v,bool):
+            return "Yes" if v else "No"
+        return str(v)
+    def label(k):
+        return k.replace("_"," ").title()
+    if isinstance(obj, dict):
+        rows = []
+        for k,v in obj.items():
+            if k == "disks":
+                for disk in v or []:
+                    rows.append((f"Disk {disk.get('drive','')}",f"{val(disk.get('free_gb'))} GB free / {val(disk.get('total_gb'))} GB"))
+            else:
+                rows.append((label(k),val(v)))
+        return rows or [("Inventory","None reported")]
+    if isinstance(obj,list):
+        if not obj:
+            return [("Inventory","None reported")]
+        rows = []
+        for item in obj:
+            if isinstance(item,dict):
+                first,*rest = item.items()
+                rows.append((val(first[1]),"  |  ".join(f"{label(k)}: {val(v)}" for k,v in rest) or "Reported"))
+            else:
+                rows.append(("Entry",val(item)))
+        return rows
+    return [("Inventory",val(obj))]
+
+
+def export_report(report: dict, path: Path) -> None:
+    if path.suffix.lower() == ".json":
+        path.write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
+        return
+    if path.suffix.lower() != ".html":
+        raise ValueError("Choose a .json or .html file.")
+    esc = lambda x: html.escape(str(x),quote=True)
+    blocks = []
+    for key,section in report["sections"].items():
+        rows = "".join(f"<tr><th>{esc(k)}</th><td>{esc(v)}</td></tr>" for k,v in detail_rows(report,key))
+        blocks.append(f"<h2>{esc(section['title'])}</h2><table>{rows}</table>")
+    review = "".join(f"<tr><td>{esc(f['status'])}</td><th>{esc(f['item'])}</th><td>{esc(f['description'])}</td></tr>" for f in report["findings"])
+    path.write_text(f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>HTL Security Toolkit Report</title><style>
+body{{font:16px system-ui;background:#0b1324;color:#e7edf8;max-width:980px;margin:auto;padding:28px}}
+h1{{font-size:30px}} h2{{font-size:19px;margin-top:32px}} p{{color:#aab9ce}} table{{border-collapse:collapse;width:100%;background:#14213a}}
+td,th{{padding:11px;border-bottom:1px solid #253653;text-align:left;overflow-wrap:anywhere}} th{{font-weight:600}}
+strong{{color:#7cd8f4}} .notice{{border-left:4px solid #65c8e8;padding:10px 15px;background:#14213a}}
+</style><h1>HTL Security Toolkit <strong>v{esc(report['version'])}</strong></h1>
+<p>{esc(report['mode'].upper())} • {esc(report['timestamp'])}</p>
+<div class="notice">Local configuration snapshot, not a malware scan or security certification. Review findings in context. Reports contain device and network configuration; share carefully.</div>
+<h2>Baseline review</h2><table>{review}</table>{''.join(blocks)}</html>""",encoding="utf-8")
+
+
+def ui(demo: bool) -> None:
+    import tkinter as tk
+    from tkinter import ttk, filedialog, messagebox
+    import threading
+    import queue
+
+    BG="#0b1324"; PANEL="#14213a"; LINE="#253653"; TEXT="#e7edf8"; MUTED="#aab9ce"; ACCENT="#69d2ef"
+    root=tk.Tk()
+    root.title("HTL Security Toolkit | v"+VERSION)
+    root.geometry("1010x705"); root.minsize(780,570); root.configure(bg=BG)
+    style=ttk.Style(root); style.theme_use("clam")
+    style.configure("TNotebook",background=BG,borderwidth=0)
+    style.configure("TNotebook.Tab",background=PANEL,foreground=MUTED,padding=(14,9),font=("Segoe UI",10))
+    style.map("TNotebook.Tab",background=[("selected","#20385e")],foreground=[("selected",TEXT)])
+    style.configure("Treeview",background=PANEL,fieldbackground=PANEL,foreground=TEXT,rowheight=31,borderwidth=0,font=("Segoe UI",10))
+    style.configure("Treeview.Heading",background=LINE,foreground=TEXT,font=("Segoe UI",10,"bold"),padding=7)
+    style.map("Treeview",background=[("selected","#284972")],foreground=[("selected","white")])
+    def label(parent,value="",size=11,bold=False,color=TEXT,bg=BG):
+        return tk.Label(parent,text=value,bg=bg,fg=color,font=("Segoe UI",size,"bold" if bold else "normal"),anchor="w")
+    def button(parent,value,cmd,primary=False):
+        return tk.Button(parent,text=value,command=cmd,bg=ACCENT if primary else PANEL,
+                         fg=BG if primary else TEXT,activebackground="#4385a3",activeforeground=TEXT,
+                         relief="flat",borderwidth=0,padx=16,pady=10,font=("Segoe UI",10,"bold"),cursor="hand2")
+    shell=tk.Frame(root,bg=BG); shell.pack(fill="both",expand=True,padx=24,pady=20)
+    head=tk.Frame(shell,bg=BG); head.pack(fill="x")
+    logo=label(head,"HTL",23,True,ACCENT); logo.pack(side="left",padx=(0,12))
+    headings=tk.Frame(head,bg=BG); headings.pack(side="left")
+    label(headings,"Security Toolkit",20,True).pack(anchor="w")
+    label(headings,"LOCAL ENDPOINT BASELINE  /  v"+VERSION+("  /  DEMO" if demo else ""),9,False,MUTED).pack(anchor="w")
+    controls=tk.Frame(head,bg=BG); controls.pack(side="right")
+    state={"report":None,"running":False}
+    events=queue.Queue()
+    def launch():
+        if state["running"]:
+            return
+        state["running"]=True
+        scan.config(state="disabled"); status.config(text="Collecting local diagnostics..." if not demo else "Loading synthetic demo...")
+        def worker():
+            try: events.put(("ok",collect(demo)))
+            except Exception as e: events.put(("error",str(e)))
+        threading.Thread(target=worker,daemon=True).start()
+    def export():
+        if state["report"] is None:
+            return
+        path=filedialog.asksaveasfilename(title="Save local diagnostic report",defaultextension=".html",
+                                         filetypes=[("HTML report","*.html"),("JSON data","*.json")],
+                                         initialfile="HTL-Report-"+datetime.now().strftime("%Y%m%d-%H%M")+".html")
+        if path:
+            try:
+                export_report(state["report"],Path(path)); status.config(text="Report saved locally.")
+            except (OSError,ValueError) as e:
+                messagebox.showerror("Unable to save",str(e))
+    save=button(controls,"Export report",export); save.pack(side="left",padx=(0,9)); save.config(state="disabled")
+    scan=button(controls,"Run baseline",launch,True); scan.pack(side="left")
+    status=label(shell,"Ready. No system settings will be modified.",10,False,MUTED); status.pack(anchor="w",pady=(15,11))
+    metrics=tk.Frame(shell,bg=BG); metrics.pack(fill="x",pady=(0,18))
+    counters={}
+    for i,(key,title,color) in enumerate((("sections","Data sections",ACCENT),("OK","OK","#6dd6a2"),("Review","Review","#ffca73"),("Unknown","Unknown","#b7c3d6"))):
+        metrics.grid_columnconfigure(i,weight=1,uniform="stats")
+        box=tk.Frame(metrics,bg=PANEL,highlightthickness=1,highlightbackground=LINE); box.grid(row=0,column=i,sticky="nsew",padx=(0 if i==0 else 6,0))
+        number=label(box,"—",24,True,color,PANEL); number.pack(fill="x",padx=14,pady=(10,0))
+        label(box,title,10,False,MUTED,PANEL).pack(fill="x",padx=14,pady=(0,12)); counters[key]=number
+    notebook=ttk.Notebook(shell); notebook.pack(fill="both",expand=True)
+    trees={}
+    def table(key,title,cols,widths):
+        frame=tk.Frame(notebook,bg=PANEL); notebook.add(frame,text=title)
+        tree=ttk.Treeview(frame,columns=cols,show="headings")
+        for col,width in zip(cols,widths):
+            tree.heading(col,text=col); tree.column(col,width=width,minwidth=80,stretch=True)
+        scroll=ttk.Scrollbar(frame,orient="vertical",command=tree.yview)
+        hscroll=ttk.Scrollbar(frame,orient="horizontal",command=tree.xview)
+        tree.configure(yscrollcommand=scroll.set,xscrollcommand=hscroll.set)
+        scroll.pack(side="right",fill="y")
+        hscroll.pack(side="bottom",fill="x")
+        tree.pack(side="left",fill="both",expand=True)
+        tree.tag_configure("OK",foreground="#6dd6a2"); tree.tag_configure("Review",foreground="#ffca73"); tree.tag_configure("Unknown",foreground="#b7c3d6")
+        trees[key]=tree
+    table("review","Overview",("Status","Check","Finding"),(105,250,540))
+    table("system","System",("Property","Value"),(250,640))
+    table("network","Network",("Adapter / State","Details"),(250,640))
+    table("security","Security",("Property","Value"),(250,640))
+    table("startup","Startup",("Name","Location"),(250,640))
+    table("processes","Processes",("Name","Instances"),(250,640))
+    label(shell,"Configuration review only. Not a malware scan. Exported reports may contain local network details.",9,False,MUTED).pack(anchor="w",pady=(13,0))
+    def show(report):
+        state["report"]=report
+        for tree in trees.values(): tree.delete(*tree.get_children())
+        count=lambda tag:sum(f["status"]==tag for f in report["findings"])
+        counters["sections"].config(text=f"{sum(s['status']=='collected' for s in report['sections'].values())}/{len(SECTIONS)}")
+        for tag in ("OK","Review","Unknown"): counters[tag].config(text=str(count(tag)))
+        for f in report["findings"]:
+            trees["review"].insert("", "end",values=(f["status"],f["item"],f["description"]),tags=(f["status"],))
+        groups={"system":["system"],"network":["network","connections"],"security":["firewall","defender","antivirus"],"startup":["startup"],"processes":["processes"]}
+        for group,keys in groups.items():
+            for key in keys:
+                if len(keys)>1: trees[group].insert("","end",values=(SECTIONS[key][0],""))
+                for row in detail_rows(report,key): trees[group].insert("","end",values=row)
+        status.config(text=("DEMO • Synthetic sample, not a real scan" if demo else "Completed • "+report["timestamp"]))
+        save.config(state="normal")
+    def poll():
+        try:
+            result,payload=events.get_nowait()
+        except queue.Empty:
+            pass
+        else:
+            state["running"]=False; scan.config(state="normal")
+            if result=="ok": show(payload)
+            else: status.config(text="Collection unavailable."); messagebox.showerror("Collection unavailable",payload)
+        root.after(100,poll)
+    root.after(100,poll); root.after(200,launch); root.mainloop()
+
+
+def main(argv=None) -> int:
+    p=argparse.ArgumentParser(description="HTL Security Toolkit v"+VERSION)
+    p.add_argument("--demo",action="store_true",help="Use clearly labeled synthetic sample data.")
+    p.add_argument("--scan",action="store_true",help="Run headless and print JSON unless --output is set.")
+    p.add_argument("--output",type=Path,help="Local .html or .json report (headless).")
+    args=p.parse_args(argv)
+    try:
+        if args.scan or args.output:
+            report=collect(args.demo)
+            if args.output: export_report(report,args.output); print("Report saved:",args.output)
+            else: print(json.dumps(report,indent=2,ensure_ascii=False))
+        else:
+            ui(args.demo)
+    except (RuntimeError,OSError,ValueError) as e:
+        print("HTL Security Toolkit:",e,file=sys.stderr); return 1
+    return 0
+
+
+if __name__=="__main__":
+    raise SystemExit(main())

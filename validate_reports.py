@@ -1,0 +1,142 @@
+"""Privacy-preserving structural and consistency validator for HTL v1.0 exports."""
+from __future__ import annotations
+import argparse
+from collections import Counter
+from html.parser import HTMLParser
+import json
+from pathlib import Path
+import sys
+
+from htl_security_toolkit import SECTIONS, VERSION, detail_rows, findings
+
+
+class ValidationError(ValueError):
+    """A safe message that never contains endpoint data."""
+
+
+class ReportHTML(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.rows = []
+        self.headings = []
+        self.paragraphs = []
+        self._row = None
+        self._capture = None
+        self._text = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "tr":
+            self._row = []
+        if tag in ("th", "td", "h1", "h2", "p"):
+            self._capture = tag
+            self._text = []
+
+    def handle_data(self, text):
+        if self._capture:
+            self._text.append(text)
+
+    def handle_endtag(self, tag):
+        if self._capture == tag:
+            text = "".join(self._text)
+            if tag in ("td", "th") and self._row is not None:
+                self._row.append(text)
+            elif tag in ("h1", "h2"):
+                self.headings.append(text)
+            elif tag == "p":
+                self.paragraphs.append(text)
+            self._capture = None
+            self._text = []
+        if tag == "tr" and self._row is not None:
+            self.rows.append(self._row)
+            self._row = None
+
+
+def validate_json(report):
+    if not isinstance(report, dict) or report.get("version") != VERSION:
+        raise ValidationError("Unsupported or missing report version.")
+    if report.get("mode") not in ("local", "demo"):
+        raise ValidationError("Invalid or missing report mode.")
+    stamp = report.get("timestamp")
+    if not isinstance(stamp, str) or not stamp:
+        raise ValidationError("Missing report timestamp.")
+    sections = report.get("sections")
+    if not isinstance(sections, dict) or set(sections) != set(SECTIONS):
+        raise ValidationError("Report must contain exactly the eight expected sections.")
+    for key, section in sections.items():
+        if not isinstance(section, dict) or section.get("title") != SECTIONS[key][0]:
+            raise ValidationError(f"Invalid section metadata: {key}.")
+        if section.get("status") == "collected":
+            expected_type = dict if key in ("system", "defender") else list
+            value = section.get("data")
+            if not isinstance(value, expected_type):
+                raise ValidationError(f"Unexpected data shape: {key}.")
+            if expected_type is list and any(not isinstance(x, dict) for x in value):
+                raise ValidationError(f"Unexpected inventory item shape: {key}.")
+        elif section.get("status") == "unavailable":
+            if not isinstance(section.get("detail"), str) or not section["detail"]:
+                raise ValidationError(f"Missing unavailable-data reason: {key}.")
+        else:
+            raise ValidationError(f"Invalid section status: {key}.")
+    try:
+        expected = findings(report)
+        for key in sections:
+            detail_rows(report, key)
+    except (AttributeError, TypeError, ValueError, KeyError):
+        raise ValidationError("Report contains invalid field values.") from None
+    actual = report.get("findings")
+    if not isinstance(actual, list) or actual != expected:
+        raise ValidationError("Findings do not match the toolkit's baseline rules.")
+    return {
+        "collected": sum(s["status"] == "collected" for s in sections.values()),
+        "findings": Counter(f["status"] for f in actual),
+        "mode": report["mode"],
+    }
+
+
+def validate_html(report, markup):
+    parser = ReportHTML()
+    parser.feed(markup)
+    parser.close()
+    expected_headings = [
+        f"HTL Security Toolkit v{VERSION}", "Baseline review",
+        *(s["title"] for s in report["sections"].values()),
+    ]
+    if parser.headings != expected_headings:
+        raise ValidationError("HTML headings or section order do not match JSON.")
+    if f"{report['mode'].upper()} • {report['timestamp']}" not in parser.paragraphs:
+        raise ValidationError("HTML and JSON are not from the same scan.")
+    rows = [[f["status"], f["item"], f["description"]] for f in report["findings"]]
+    for key in report["sections"]:
+        rows.extend(list(row) for row in detail_rows(report, key))
+    if parser.rows != rows:
+        raise ValidationError("HTML rows differ from JSON rendering.")
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("json_report", type=Path)
+    p.add_argument("--html", type=Path, help="HTML report exported from the same scan.")
+    args = p.parse_args(argv)
+    try:
+        report = json.loads(args.json_report.read_text(encoding="utf-8-sig"))
+        result = validate_json(report)
+        if args.html:
+            validate_html(report, args.html.read_text(encoding="utf-8-sig"))
+    except ValidationError as exc:
+        print(f"FAIL: {exc}", file=sys.stderr)
+        return 1
+    except (OSError, ValueError, UnicodeError):
+        print("FAIL: Could not read or parse the report file.", file=sys.stderr)
+        return 1
+    status = result["findings"]
+    print("PASS: JSON structure and findings are consistent.")
+    if args.html:
+        print("PASS: HTML and JSON match the same scan and all rendered rows.")
+    print(f"Mode: {result['mode']} | Sections: {result['collected']}/8 | "
+          f"OK: {status['OK']} | Review: {status['Review']} | Unknown: {status['Unknown']}")
+    print("No endpoint values printed. This validates export consistency, not endpoint security.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
