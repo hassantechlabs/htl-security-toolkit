@@ -11,19 +11,26 @@
 
 | ID | Test | Expected result | First lab device | Second device |
 |---|---|---|---|---|
-| UI-01 | Launch with --demo | Clearly labeled demo; eight sections and deliberate public firewall review | Pass (observed) | Pending |
-| UI-02 | Launch live | Eight sections, or unavailable sections clearly identified; no crash | Pass (observed 8/8) | Pending |
-| UI-03 | System tab | OS, build, RAM, uptime and disk capacity | Pass (visual confirmation by tester) | Pending |
-| UI-04 | Network tab | Adapters and TCP state counts; no remote addresses in TCP inventory | Pass (visual confirmation by tester) | Pending |
-| UI-05 | Security tab | Defender, firewall profiles and registered antivirus inventory | Pass (visual confirmation by tester) | Pending |
-| UI-06 | Startup tab | Names and locations or explicit none reported/unavailable | Pass (visual confirmation by tester) | Pending |
-| UI-07 | Processes tab | Names and positive instance counts or explicit none reported/unavailable | Pass (visual confirmation by tester) | Pending |
-| UI-08 | Run baseline again | UI remains responsive; results and timestamp refresh | Pending | Pending |
-| EXP-01 | Export HTML | Locally opens; version, timestamp, mode, findings and all sections visible | Pass (HTML opened; all sections present) | Pending |
-| EXP-02 | Export JSON | Valid JSON; every expected section and findings present | Pass (validated) | Pending |
-| EXP-03 | Match report pair | Validator passes for HTML and JSON from the same scan | Pass (all rows and findings matched) | Pending |
-| PRIV-01 | Review reports and staged files | Local report stays private; no device data included in repository | Pass (remote file list verified; no raw diagnostic reports) | Pending |
-| TEST-01 | Unit tests | All tests pass | Not yet confirmed on this device | Pending |
+| UI-01 | Launch with --demo | Clearly labeled demo; eight sections and deliberate public firewall review | Pass (observed) | Pass (observed screenshot: demo, 8/8 sections, intended warning) |
+| UI-02 | Launch live | Eight sections, or unavailable sections clearly identified; no crash | Pass (observed 8/8) | Pass (tester confirmed live operation; validator reported local mode, 8/8 sections) |
+| UI-03 | System tab | OS, build, RAM, uptime and disk capacity | Pass (visual confirmation by tester) | Pass (tester reported tab functional; independent field comparison not recorded) |
+| UI-04 | Network tab | Adapters and TCP state counts; no remote addresses in TCP inventory | Pass (visual confirmation by tester) | Pass (tester reported tab functional; independent field comparison not recorded) |
+| UI-05 | Security tab | Defender, firewall profiles and registered antivirus inventory | Pass (visual confirmation by tester) | Pass (tester reported tab functional; independent field comparison not recorded) |
+| UI-06 | Startup tab | Names and locations or explicit none reported/unavailable | Pass (visual confirmation by tester) | Pass (tester reported tab functional) |
+| UI-07 | Processes tab | Names and positive instance counts or explicit none reported/unavailable | Pass (visual confirmation by tester) | Pass (tester reported tab functional) |
+| UI-08 | Run baseline again | UI remains responsive; results and timestamp refresh | Pending | Pending explicit refresh/timestamp confirmation |
+| EXP-01 | Export HTML | Locally opens; version, timestamp, mode, findings and all sections visible | Pass (HTML opened; all sections present) | Generated; validator verified rendered rows (browser opening not separately recorded) |
+| EXP-02 | Export JSON | Valid JSON; every expected section and findings present | Pass (validated) | Pass (validator verified complete JSON structure and findings) |
+| EXP-03 | Match report pair | Validator passes for HTML and JSON from the same scan | Pass (all rows and findings matched) | Pass (validator confirmed same scan and all rendered rows) |
+| PRIV-01 | Review reports and staged files | Local report stays private; no device data included in repository | Pass (remote file list verified; no raw diagnostic reports) | Pass for local report handling (Documents; sanitized validator summary only); final remote audit pending |
+| TEST-01 | Unit tests | All tests pass | Not yet confirmed on this device | Pass (10/10, Python 3.13.17) |
+
+### Second-device test evidence (2026-12-28)
+
+- Windows workstation: tester-reported second device; Python 3.13.17 and Tkinter verified. No endpoint identifiers or raw reports included.
+- Synthetic test suite: 10 tests passed; no failures. Demo launched with the intentional review finding.
+- Live GUI: tester confirmed all tabs work and reports generate. Local validator returned PASS for JSON structure/findings and HTML/JSON consistency, with 8/8 sections.
+- Verify remaining items before release: authorization for the test device, independent field checks, explicit baseline refresh and HTML opening. Report consistency is not a security assessment.
 
 ### Instructions
 
@@ -41,7 +48,8 @@
 ## Release gates
 
 - [x] First-device individual tab and report tests complete (tester confirmed five tabs; report consistency validated).
-- [ ] Same tests complete on a second authorized Windows device.
+- [x] Second-device functional GUI, synthetic unit tests, and matched report validation recorded.
+- [ ] Confirm second-device authorization and remaining acceptance checks (refresh timestamp, independent field comparison, HTML opening).
 - [x] Initial automated CI workflow successful on the remote repository (four Windows/Ubuntu jobs; synthetic tests).
 - [x] Initial remote tracked file list reviewed; no raw reports, credentials, or screenshots included. Recheck before public release.
 - [ ] Maintainer has approved a license and public release.
