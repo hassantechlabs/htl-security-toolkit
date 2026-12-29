@@ -1,4 +1,4 @@
-"""Privacy-preserving structural and consistency validator for HTL v1.0 exports."""
+"""Privacy-preserving structural and consistency validator for HTL full baseline exports."""
 from __future__ import annotations
 import argparse
 from collections import Counter
@@ -7,7 +7,8 @@ import json
 from pathlib import Path
 import sys
 
-from htl_security_toolkit import SECTIONS, VERSION, detail_rows, findings
+from htl_security_toolkit import SECTIONS, detail_rows, findings
+from report_tools import REPORT_VERSIONS
 
 
 class ValidationError(ValueError):
@@ -52,7 +53,8 @@ class ReportHTML(HTMLParser):
 
 
 def validate_json(report):
-    if not isinstance(report, dict) or report.get("version") != VERSION:
+    if (not isinstance(report, dict) or not isinstance(report.get("version"), str)
+            or report["version"] not in REPORT_VERSIONS):
         raise ValidationError("Unsupported or missing report version.")
     if report.get("mode") not in ("local", "demo"):
         raise ValidationError("Invalid or missing report mode.")
@@ -98,7 +100,7 @@ def validate_html(report, markup):
     parser.feed(markup)
     parser.close()
     expected_headings = [
-        f"HTL Security Toolkit v{VERSION}", "Baseline review",
+        f"HTL Security Toolkit v{report['version']}", "Baseline review",
         *(s["title"] for s in report["sections"].values()),
     ]
     if parser.headings != expected_headings:

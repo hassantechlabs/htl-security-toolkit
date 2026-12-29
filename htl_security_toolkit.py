@@ -1,10 +1,11 @@
-"""Hassan Tech Labs | Security Toolkit | v1.0 (Windows preview).
+"""Hassan Tech Labs | Security Toolkit | v1.1 DEVELOPMENT (Windows preview).
 Read-only local baseline review. Python 3.10+; Windows PowerShell 5.1.
 """
 from __future__ import annotations
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from copy import deepcopy
 from datetime import datetime
 import html
 import json
@@ -15,7 +16,9 @@ import subprocess
 import sys
 from typing import Any
 
-VERSION = "1.0"
+from report_tools import compare_baselines, export_summary, read_baseline, share_summary
+
+VERSION = "1.1-dev"
 SECTIONS = {
     "system": ("System health", r"""
 $o = Get-CimInstance Win32_OperatingSystem
@@ -121,7 +124,7 @@ def collect(demo: bool = False) -> dict:
     result = {"version":VERSION,"timestamp":_timestamp(),"mode":"demo" if demo else "local",
               "sections":{}}
     if demo:
-        result["sections"] = {name:{"title":title,"status":"collected","data":DEMO[name]}
+        result["sections"] = {name:{"title":title,"status":"collected","data":deepcopy(DEMO[name])}
                               for name,(title,_) in SECTIONS.items()}
     elif platform.system() != "Windows":
         raise RuntimeError("Live collection requires Windows. Use --demo to explore synthetic data.")
@@ -291,25 +294,61 @@ def ui(demo: bool) -> None:
         if state["running"]:
             return
         state["running"]=True
-        scan.config(state="disabled"); status.config(text="Collecting local diagnostics..." if not demo else "Loading synthetic demo...")
+        scan.config(state="disabled"); compare_button.config(state="disabled"); status.config(text="Collecting local diagnostics..." if not demo else "Loading synthetic demo...")
         def worker():
             try: events.put(("ok",collect(demo)))
             except Exception as e: events.put(("error",str(e)))
         threading.Thread(target=worker,daemon=True).start()
+    private_export=tk.BooleanVar(value=True)
     def export():
         if state["report"] is None:
             return
-        path=filedialog.asksaveasfilename(title="Save local diagnostic report",defaultextension=".html",
+        minimized=private_export.get()
+        if not minimized and not messagebox.askyesno(
+            "Full local report", "This includes raw device and network details. Save privately. Continue?"
+        ):
+            return
+        path=filedialog.asksaveasfilename(title="Save privacy summary" if minimized else "Save full local report",defaultextension=".html",
                                          filetypes=[("HTML report","*.html"),("JSON data","*.json")],
-                                         initialfile="HTL-Report-"+datetime.now().strftime("%Y%m%d-%H%M")+".html")
+                                         initialfile=("HTL-Share-Summary-" if minimized else "HTL-Report-")+datetime.now().strftime("%Y%m%d-%H%M")+".html")
         if path:
             try:
-                export_report(state["report"],Path(path)); status.config(text="Report saved locally.")
+                if minimized:
+                    export_summary(share_summary(state["report"]),Path(path))
+                else:
+                    export_report(state["report"],Path(path))
+                status.config(text="Privacy summary saved." if minimized else "Full report saved locally.")
             except (OSError,ValueError) as e:
                 messagebox.showerror("Unable to save",str(e))
     save=button(controls,"Export report",export); save.pack(side="left",padx=(0,9)); save.config(state="disabled")
     scan=button(controls,"Run baseline",launch,True); scan.pack(side="left")
     status=label(shell,"Ready. No system settings will be modified.",10,False,MUTED); status.pack(anchor="w",pady=(15,11))
+    options=tk.Frame(shell,bg=BG); options.pack(fill="x",pady=(0,12))
+    tk.Checkbutton(options,text="Privacy-minimized export (default)",variable=private_export,
+                   bg=BG,fg=TEXT,activebackground=BG,activeforeground=TEXT,
+                   selectcolor=PANEL,font=("Segoe UI",10),anchor="w").pack(side="left")
+    def compare_saved():
+        if state["report"] is None:
+            return
+        path=filedialog.askopenfilename(title="Select an earlier full JSON baseline from this workstation",
+                                         filetypes=[("Full JSON baseline","*.json")])
+        if not path:
+            return
+        try:
+            comparison=compare_baselines(read_baseline(Path(path)),state["report"])
+        except (ValueError,OSError) as e:
+            messagebox.showerror("Unable to compare",str(e))
+            return
+        state["comparison"]=comparison
+        tree=trees["comparison"]
+        tree.delete(*tree.get_children())
+        for item in comparison["items"]:
+            tree.insert("","end",values=(item["item"],item["before"],item["after"],item["change"]))
+        notebook.select(tree.master)
+        status.config(text="Compared earlier vs current. Same-workstation identity is not verified.")
+    compare_button=button(options,"Compare earlier JSON",compare_saved)
+    compare_button.pack(side="right")
+    compare_button.config(state="disabled")
     metrics=tk.Frame(shell,bg=BG); metrics.pack(fill="x",pady=(0,18))
     counters={}
     for i,(key,title,color) in enumerate((("sections","Data sections",ACCENT),("OK","OK","#6dd6a2"),("Review","Review","#ffca73"),("Unknown","Unknown","#b7c3d6"))):
@@ -338,7 +377,8 @@ def ui(demo: bool) -> None:
     table("security","Security",("Property","Value"),(250,640))
     table("startup","Startup",("Name","Location"),(250,640))
     table("processes","Processes",("Name","Instances"),(250,640))
-    label(shell,"Configuration review only. Not a malware scan. Exported reports may contain local network details.",9,False,MUTED).pack(anchor="w",pady=(13,0))
+    table("comparison","Comparison",("Check / collector","Previous","Current","Change"),(255,180,180,165))
+    label(shell,"Privacy summary is not anonymous. Full reports contain local network details. Compare the same workstation.",9,False,MUTED).pack(anchor="w",pady=(13,0))
     def show(report):
         state["report"]=report
         for tree in trees.values(): tree.delete(*tree.get_children())
@@ -353,7 +393,7 @@ def ui(demo: bool) -> None:
                 if len(keys)>1: trees[group].insert("","end",values=(SECTIONS[key][0],""))
                 for row in detail_rows(report,key): trees[group].insert("","end",values=row)
         status.config(text=("DEMO • Synthetic sample, not a real scan" if demo else "Completed • "+report["timestamp"]))
-        save.config(state="normal")
+        save.config(state="normal"); compare_button.config(state="normal")
     def poll():
         try:
             result,payload=events.get_nowait()
@@ -362,7 +402,9 @@ def ui(demo: bool) -> None:
         else:
             state["running"]=False; scan.config(state="normal")
             if result=="ok": show(payload)
-            else: status.config(text="Collection unavailable."); messagebox.showerror("Collection unavailable",payload)
+            else:
+                if state["report"] is not None: compare_button.config(state="normal")
+                status.config(text="Collection unavailable."); messagebox.showerror("Collection unavailable",payload)
         root.after(100,poll)
     root.after(100,poll); root.after(200,launch); root.mainloop()
 
@@ -372,12 +414,33 @@ def main(argv=None) -> int:
     p.add_argument("--demo",action="store_true",help="Use clearly labeled synthetic sample data.")
     p.add_argument("--scan",action="store_true",help="Run headless and print JSON unless --output is set.")
     p.add_argument("--output",type=Path,help="Local .html or .json report (headless).")
+    p.add_argument("--redact",action="store_true",help="Export the privacy-minimized summary instead of a full raw report; use with --scan or --output.")
+    p.add_argument("--compare",nargs=2,type=Path,metavar=("PREVIOUS","CURRENT"),
+                   help="Compare two full local JSON baselines without collecting endpoint data.")
     args=p.parse_args(argv)
+    if args.compare and (args.demo or args.scan or args.redact):
+        p.error("--compare is a separate mode; do not combine it with --demo, --scan or --redact.")
+    if args.redact and not (args.scan or args.output):
+        p.error("--redact requires --scan or --output.")
     try:
-        if args.scan or args.output:
+        if args.compare:
+            if args.output and any(args.output.resolve()==path.resolve()
+                                   or (args.output.exists() and path.exists() and args.output.samefile(path))
+                                   for path in args.compare):
+                raise ValueError("Comparison output must not overwrite an input baseline.")
+            comparison=compare_baselines(*(read_baseline(path) for path in args.compare))
+            if args.output:
+                export_summary(comparison,args.output); print("Comparison saved:",args.output)
+            else:
+                print(json.dumps(comparison,indent=2,ensure_ascii=False))
+        elif args.scan or args.output:
             report=collect(args.demo)
-            if args.output: export_report(report,args.output); print("Report saved:",args.output)
-            else: print(json.dumps(report,indent=2,ensure_ascii=False))
+            if args.redact:
+                report=share_summary(report)
+            if args.output:
+                (export_summary if args.redact else export_report)(report,args.output); print("Report saved:",args.output)
+            else:
+                print(json.dumps(report,indent=2,ensure_ascii=False))
         else:
             ui(args.demo)
     except (RuntimeError,OSError,ValueError) as e:

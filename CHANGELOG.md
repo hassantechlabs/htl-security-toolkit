@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased (1.1-dev)
+
+- Add default privacy-minimized GUI exports and opt-in headless `--redact` HTML/JSON summaries.
+- Add local-only comparison of earlier and current full JSON baselines, reporting controlled security-check and collector-availability changes.
+- Reject demo/local mixing and protect comparison input reports from overwrite; retain unknown values and do not infer security regressions.
+- Keep raw v1.0 and development report-pair validation compatible; isolate synthetic demo snapshots from each other.
+- Add eight synthetic regression tests, including deliberate sensitive-data fixtures.
+- Windows GUI/live acceptance testing and v1.1 release are pending.
+
 ## 1.0
 
 - Original Python/Tkinter desktop interface and eight read-only Windows PowerShell data collectors.
