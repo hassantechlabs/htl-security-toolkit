@@ -196,6 +196,20 @@ def findings(report: dict) -> list[dict]:
     return out
 
 
+FINDING_FILTERS = ("All", "OK", "Review", "Unknown")
+
+
+def filter_findings(report: dict, status: str = "All", query: str = "") -> list[dict]:
+    """Filter the displayed findings only; never change the saved baseline."""
+    if status not in FINDING_FILTERS:
+        raise ValueError("Unknown finding filter.")
+    needle = query.strip().casefold()
+    return [f for f in report.get("findings", [])
+            if (status == "All" or f["status"] == status)
+            and (not needle or needle in f["item"].casefold()
+                 or needle in f["description"].casefold())]
+
+
 def detail_rows(report: dict, key: str) -> list[tuple[str,str]]:
     section = report["sections"].get(key,{})
     if section.get("status") != "collected":
@@ -267,10 +281,10 @@ def ui(demo: bool) -> None:
     BG="#0b1324"; PANEL="#14213a"; LINE="#253653"; TEXT="#e7edf8"; MUTED="#aab9ce"; ACCENT="#69d2ef"
     root=tk.Tk()
     root.title("HTL Security Toolkit | v"+VERSION)
-    root.geometry("1010x705"); root.minsize(780,570); root.configure(bg=BG)
+    root.geometry("1100x760"); root.minsize(800,640); root.configure(bg=BG)
     style=ttk.Style(root); style.theme_use("clam")
     style.configure("TNotebook",background=BG,borderwidth=0)
-    style.configure("TNotebook.Tab",background=PANEL,foreground=MUTED,padding=(14,9),font=("Segoe UI",10))
+    style.configure("TNotebook.Tab",background=PANEL,foreground=MUTED,padding=(11,8),font=("Segoe UI",10))
     style.map("TNotebook.Tab",background=[("selected","#20385e")],foreground=[("selected",TEXT)])
     style.configure("Treeview",background=PANEL,fieldbackground=PANEL,foreground=TEXT,rowheight=31,borderwidth=0,font=("Segoe UI",10))
     style.configure("Treeview.Heading",background=LINE,foreground=TEXT,font=("Segoe UI",10,"bold"),padding=7)
@@ -288,20 +302,20 @@ def ui(demo: bool) -> None:
     label(headings,"Security Toolkit",20,True).pack(anchor="w")
     label(headings,"LOCAL ENDPOINT BASELINE  /  v"+VERSION+("  /  DEMO" if demo else ""),9,False,MUTED).pack(anchor="w")
     controls=tk.Frame(head,bg=BG); controls.pack(side="right")
-    state={"report":None,"running":False}
+    state={"report":None,"running":False,"comparison":None,"comparison_input":None}
     events=queue.Queue()
     def launch():
         if state["running"]:
             return
         state["running"]=True
-        scan.config(state="disabled"); compare_button.config(state="disabled"); status.config(text="Collecting local diagnostics..." if not demo else "Loading synthetic demo...")
+        scan.config(state="disabled"); save.config(state="disabled"); compare_button.config(state="disabled"); comparison_save.config(state="disabled"); status.config(text="Collecting local diagnostics..." if not demo else "Loading synthetic demo...")
         def worker():
             try: events.put(("ok",collect(demo)))
             except Exception as e: events.put(("error",str(e)))
         threading.Thread(target=worker,daemon=True).start()
     private_export=tk.BooleanVar(value=True)
     def export():
-        if state["report"] is None:
+        if state["report"] is None or state["running"]:
             return
         minimized=private_export.get()
         if not minimized and not messagebox.askyesno(
@@ -328,7 +342,7 @@ def ui(demo: bool) -> None:
                    bg=BG,fg=TEXT,activebackground=BG,activeforeground=TEXT,
                    selectcolor=PANEL,font=("Segoe UI",10),anchor="w").pack(side="left")
     def compare_saved():
-        if state["report"] is None:
+        if state["report"] is None or state["running"]:
             return
         path=filedialog.askopenfilename(title="Select an earlier full JSON baseline from this workstation",
                                          filetypes=[("Full JSON baseline","*.json")])
@@ -340,12 +354,32 @@ def ui(demo: bool) -> None:
             messagebox.showerror("Unable to compare",str(e))
             return
         state["comparison"]=comparison
+        state["comparison_input"]=Path(path)
+        comparison_save.config(state="normal")
         tree=trees["comparison"]
         tree.delete(*tree.get_children())
         for item in comparison["items"]:
             tree.insert("","end",values=(item["item"],item["before"],item["after"],item["change"]))
-        notebook.select(tree.master)
+        notebook.select(frames["comparison"])
         status.config(text="Compared earlier vs current. Same-workstation identity is not verified.")
+    def save_comparison():
+        if state["comparison"] is None or state["running"]:
+            return
+        path=filedialog.asksaveasfilename(title="Save baseline comparison",defaultextension=".html",
+                                         filetypes=[("HTML report","*.html"),("JSON data","*.json")],
+                                         initialfile="HTL-Comparison-"+datetime.now().strftime("%Y%m%d-%H%M")+".html")
+        if not path:
+            return
+        try:
+            target=Path(path)
+            earlier=state["comparison_input"]
+            if earlier and (target.resolve()==earlier.resolve() or
+                            (target.exists() and earlier.exists() and target.samefile(earlier))):
+                raise ValueError("Comparison output must not overwrite the input baseline.")
+            export_summary(state["comparison"],target)
+            status.config(text="Comparison saved locally. Security posture may still be sensitive.")
+        except (OSError,ValueError) as e:
+            messagebox.showerror("Unable to save",str(e))
     compare_button=button(options,"Compare earlier JSON",compare_saved)
     compare_button.pack(side="right")
     compare_button.config(state="disabled")
@@ -357,20 +391,55 @@ def ui(demo: bool) -> None:
         number=label(box,"—",24,True,color,PANEL); number.pack(fill="x",padx=14,pady=(10,0))
         label(box,title,10,False,MUTED,PANEL).pack(fill="x",padx=14,pady=(0,12)); counters[key]=number
     notebook=ttk.Notebook(shell); notebook.pack(fill="both",expand=True)
-    trees={}
+    trees={}; frames={}
+    filter_status=tk.StringVar(value="All")
+    filter_query=tk.StringVar(value="")
+    finding_selection=tk.StringVar(value="Select a finding to read its full explanation.")
+    finding_count=tk.StringVar(value="No baseline yet")
+    def render_findings(*_):
+        tree=trees["review"]
+        tree.delete(*tree.get_children())
+        finding_selection.set("Select a finding to read its full explanation.")
+        all_findings=state["report"]["findings"] if state["report"] else []
+        visible=filter_findings(state["report"],filter_status.get(),filter_query.get()) if state["report"] else []
+        for item in visible:
+            tree.insert("","end",values=(item["status"],item["item"],item["description"]),tags=(item["status"],))
+        finding_count.set(f"Showing {len(visible)} of {len(all_findings)} findings")
+    def selected_finding(_event=None):
+        tree=trees["review"]
+        selected=tree.selection()
+        if selected:
+            values=tree.item(selected[0],"values")
+            finding_selection.set(f"{values[0]} | {values[1]}: {values[2]}")
+    def clear_filter():
+        filter_status.set("All"); filter_query.set("")
     def table(key,title,cols,widths):
-        frame=tk.Frame(notebook,bg=PANEL); notebook.add(frame,text=title)
-        tree=ttk.Treeview(frame,columns=cols,show="headings")
+        frame=tk.Frame(notebook,bg=PANEL); notebook.add(frame,text=title); frames[key]=frame
+        if key == "review":
+            toolbar=tk.Frame(frame,bg=PANEL); toolbar.pack(fill="x",padx=10,pady=8)
+            label(toolbar,"Status",10,False,MUTED,PANEL).pack(side="left",padx=(0,5))
+            ttk.Combobox(toolbar,textvariable=filter_status,values=FINDING_FILTERS,state="readonly",width=10).pack(side="left",padx=(0,12))
+            label(toolbar,"Search",10,False,MUTED,PANEL).pack(side="left",padx=(0,5))
+            ttk.Entry(toolbar,textvariable=filter_query,width=22).pack(side="left",fill="x",expand=True)
+            ttk.Button(toolbar,text="Clear",command=clear_filter).pack(side="left",padx=(8,8))
+            tk.Label(toolbar,textvariable=finding_count,bg=PANEL,fg=MUTED,font=("Segoe UI",9)).pack(side="right")
+            explanation=tk.Label(frame,textvariable=finding_selection,bg=PANEL,fg=TEXT,
+                                 font=("Segoe UI",10),anchor="w",justify="left",wraplength=650,padx=10,pady=8)
+            explanation.pack(side="bottom",fill="x")
+            explanation.bind("<Configure>",lambda e: explanation.config(wraplength=max(200,e.width-20)))
+        body=tk.Frame(frame,bg=PANEL); body.pack(fill="both",expand=True)
+        tree=ttk.Treeview(body,columns=cols,show="headings")
         for col,width in zip(cols,widths):
             tree.heading(col,text=col); tree.column(col,width=width,minwidth=80,stretch=True)
-        scroll=ttk.Scrollbar(frame,orient="vertical",command=tree.yview)
-        hscroll=ttk.Scrollbar(frame,orient="horizontal",command=tree.xview)
+        scroll=ttk.Scrollbar(body,orient="vertical",command=tree.yview)
+        hscroll=ttk.Scrollbar(body,orient="horizontal",command=tree.xview)
         tree.configure(yscrollcommand=scroll.set,xscrollcommand=hscroll.set)
         scroll.pack(side="right",fill="y")
         hscroll.pack(side="bottom",fill="x")
         tree.pack(side="left",fill="both",expand=True)
         tree.tag_configure("OK",foreground="#6dd6a2"); tree.tag_configure("Review",foreground="#ffca73"); tree.tag_configure("Unknown",foreground="#b7c3d6")
         trees[key]=tree
+        if key == "review": tree.bind("<<TreeviewSelect>>",selected_finding)
     table("review","Overview",("Status","Check","Finding"),(105,250,540))
     table("system","System",("Property","Value"),(250,640))
     table("network","Network",("Adapter / State","Details"),(250,640))
@@ -378,15 +447,19 @@ def ui(demo: bool) -> None:
     table("startup","Startup",("Name","Location"),(250,640))
     table("processes","Processes",("Name","Instances"),(250,640))
     table("comparison","Comparison",("Check / collector","Previous","Current","Change"),(255,180,180,165))
+    comparison_toolbar=tk.Frame(frames["comparison"],bg=PANEL); comparison_toolbar.pack(side="bottom",fill="x",padx=8,pady=6,before=trees["comparison"].master)
+    comparison_save=button(comparison_toolbar,"Export comparison",save_comparison); comparison_save.pack(side="right"); comparison_save.config(state="disabled")
+    label(comparison_toolbar,"Comparison uses controlled security checks and collector availability.",9,False,MUTED,PANEL).pack(side="left")
+    filter_status.trace_add("write",render_findings); filter_query.trace_add("write",render_findings)
     label(shell,"Privacy summary is not anonymous. Full reports contain local network details. Compare the same workstation.",9,False,MUTED).pack(anchor="w",pady=(13,0))
     def show(report):
         state["report"]=report
+        state["comparison"]=None; state["comparison_input"]=None; comparison_save.config(state="disabled")
         for tree in trees.values(): tree.delete(*tree.get_children())
         count=lambda tag:sum(f["status"]==tag for f in report["findings"])
         counters["sections"].config(text=f"{sum(s['status']=='collected' for s in report['sections'].values())}/{len(SECTIONS)}")
         for tag in ("OK","Review","Unknown"): counters[tag].config(text=str(count(tag)))
-        for f in report["findings"]:
-            trees["review"].insert("", "end",values=(f["status"],f["item"],f["description"]),tags=(f["status"],))
+        render_findings()
         groups={"system":["system"],"network":["network","connections"],"security":["firewall","defender","antivirus"],"startup":["startup"],"processes":["processes"]}
         for group,keys in groups.items():
             for key in keys:
@@ -403,14 +476,17 @@ def ui(demo: bool) -> None:
             state["running"]=False; scan.config(state="normal")
             if result=="ok": show(payload)
             else:
-                if state["report"] is not None: compare_button.config(state="normal")
-                status.config(text="Collection unavailable."); messagebox.showerror("Collection unavailable",payload)
+                if state["report"] is not None:
+                    compare_button.config(state="normal"); save.config(state="normal")
+                    if state["comparison"] is not None: comparison_save.config(state="normal")
+                status.config(text="Collection unavailable. Previous snapshot retained." if state["report"] else "Collection unavailable."); messagebox.showerror("Collection unavailable",payload)
         root.after(100,poll)
     root.after(100,poll); root.after(200,launch); root.mainloop()
 
 
 def main(argv=None) -> int:
     p=argparse.ArgumentParser(description="HTL Security Toolkit v"+VERSION)
+    p.add_argument("--version", action="version", version="HTL Security Toolkit v"+VERSION)
     p.add_argument("--demo",action="store_true",help="Use clearly labeled synthetic sample data.")
     p.add_argument("--scan",action="store_true",help="Run headless and print JSON unless --output is set.")
     p.add_argument("--output",type=Path,help="Local .html or .json report (headless).")

@@ -2,7 +2,7 @@
 
 **Version 1.1-dev | MIT License.** Work in progress; [v1.0](https://github.com/hassantechlabs/htl-security-toolkit/tree/v1.0) remains the stable release. Windows acceptance testing is pending for the new controls.
 
- A local, read-only Windows endpoint configuration baseline and network inventory tool. This is not a malware scanner, an EDR product, a vulnerability scanner, a forensic toolkit, or a security certification.
+A local, read-only Windows endpoint configuration baseline and network inventory tool. This is not a malware scanner, an EDR product, a vulnerability scanner, a forensic toolkit, or a security certification.
 
 ## Quick start
 
@@ -14,9 +14,9 @@ Requirements: Windows 10/11, Windows PowerShell, and Python 3.10+ with Tkinter. 
    py -3 .\htl_security_toolkit.py
    ```
 
-2. The overview and five detail tabs automatically populate from a baseline scan. Use **Run baseline** to refresh.
+2. The overview and five detail tabs automatically populate from a baseline scan. Use **Run baseline** to refresh. Filter Overview findings by status or search their check names and descriptions; select a finding to view its full explanation. Filtering affects the display only, not reports.
 3. The **Privacy-minimized export** switch defaults to on. **Export report** saves a limited HTML or JSON summary. Deselect the switch and confirm the privacy warning to export a full local report. Keep full reports private.
-4. Select **Compare earlier JSON** to compare the current baseline to an earlier full report from the same authorized workstation. The Comparison tab distinguishes changes from collector/field availability changes. The toolkit does not verify workstation identity or classify changes as improvements or regressions.
+4. Select **Compare earlier JSON** to compare the current baseline to an earlier full report from the same authorized workstation. The Comparison tab distinguishes changes from collector/field availability changes. Select **Export comparison** in the Comparison tab to save HTML or JSON. The toolkit does not verify workstation identity or classify changes as improvements or regressions. A fresh successful scan clears the previous comparison.
 
 ### Synthetic demo (no endpoint queries)
 
@@ -102,6 +102,8 @@ Run the tests locally with:
 py -3 -m unittest discover -v
 ```
 
+For v1.1 testing, follow the [v1.1 acceptance plan](docs/V1.1-ACCEPTANCE-PLAN.md). The development branch is not a stable release.
+
 See [security and privacy](SECURITY.md), [contributing](CONTRIBUTING.md), and [changelog](CHANGELOG.md).
 
 ## License
@@ -110,6 +112,6 @@ Distributed under the [MIT License](LICENSE). The software is provided as-is, wi
 
 ## Roadmap
 
-- v1.1 development: privacy-minimized reporting and baseline comparison implemented; findings filtering, UI polish, and Windows acceptance checks remain.
+- v1.1 development: privacy-minimized reporting, baseline comparison, comparison export and findings filtering implemented; Windows acceptance checks remain before release.
 - v1.2: opt-in connectivity checks and process details with privacy controls.
 - v2: explore native Linux and macOS collectors.

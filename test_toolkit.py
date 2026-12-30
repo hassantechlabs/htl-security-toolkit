@@ -48,6 +48,25 @@ class ToolkitTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 h.export_report(r,Path(d)/"invalid.txt")
 
+    def test_findings_filter_preserves_complete_report(self):
+        from copy import deepcopy
+        r=h.collect(True)
+        original=deepcopy(r)
+        self.assertEqual(h.filter_findings(r),r["findings"])
+        self.assertEqual([x["item"] for x in h.filter_findings(r,"Review","PUBLIC")],["Public firewall"])
+        self.assertTrue(all(x["status"]=="OK" for x in h.filter_findings(r,"OK")))
+        self.assertEqual(h.filter_findings(r,"Review","no such finding"),[])
+        self.assertEqual(h.filter_findings(r,"OK","  reported enabled  "),
+                         [x for x in r["findings"] if x["status"]=="OK" and "reported enabled" in x["description"].lower()])
+        self.assertEqual(r,original)
+        with self.assertRaises(ValueError): h.filter_findings(r,"Critical")
+
+    def test_unknown_findings_filter(self):
+        r={"sections":{k:{"status":"unavailable"} for k in h.SECTIONS}}
+        r["findings"]=h.findings(r)
+        self.assertEqual(h.filter_findings(r,"Unknown"),r["findings"])
+        self.assertEqual(h.filter_findings(r,"OK"),[])
+
     def test_threshold(self):
         r=h.collect(True)
         r["sections"]["system"]["data"]={"disks":[{"drive":"X:","total_gb":100,"free_gb":9}]}
