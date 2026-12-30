@@ -8,7 +8,8 @@
 - Keep raw v1.0 and development report-pair validation compatible; isolate synthetic demo snapshots from each other.
 - Add findings filtering and search, a full selected-finding explanation, and a GUI comparison export.
 - Disable report/comparison export during collection and clear stale comparisons after a successful refresh.
-- Add ten synthetic regression tests, including deliberate sensitive-data fixtures and filtering tests (20 total).
+- Make the export button label reflect the active privacy/full mode; distinguish summary/comparison files and missing or unreadable files in the validator.
+- Add twelve synthetic regression tests, including deliberate sensitive-data fixtures, filtering and safe validator-error tests (22 total).
 - Windows GUI/live acceptance testing and v1.1 release are pending.
 
 ## 1.0

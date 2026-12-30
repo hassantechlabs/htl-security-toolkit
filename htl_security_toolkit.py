@@ -331,10 +331,13 @@ def ui(demo: bool) -> None:
                     export_summary(share_summary(state["report"]),Path(path))
                 else:
                     export_report(state["report"],Path(path))
-                status.config(text="Privacy summary saved." if minimized else "Full report saved locally.")
+                status.config(text="Privacy summary saved (not a full baseline)." if minimized else "Full report saved locally.")
             except (OSError,ValueError) as e:
                 messagebox.showerror("Unable to save",str(e))
-    save=button(controls,"Export report",export); save.pack(side="left",padx=(0,9)); save.config(state="disabled")
+    save=button(controls,"Export privacy summary",export); save.pack(side="left",padx=(0,9)); save.config(state="disabled")
+    def update_export_label(*_):
+        save.config(text="Export privacy summary" if private_export.get() else "Export full report")
+    private_export.trace_add("write",update_export_label)
     scan=button(controls,"Run baseline",launch,True); scan.pack(side="left")
     status=label(shell,"Ready. No system settings will be modified.",10,False,MUTED); status.pack(anchor="w",pady=(15,11))
     options=tk.Frame(shell,bg=BG); options.pack(fill="x",pady=(0,12))

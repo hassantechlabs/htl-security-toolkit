@@ -15,7 +15,7 @@ Requirements: Windows 10/11, Windows PowerShell, and Python 3.10+ with Tkinter. 
    ```
 
 2. The overview and five detail tabs automatically populate from a baseline scan. Use **Run baseline** to refresh. Filter Overview findings by status or search their check names and descriptions; select a finding to view its full explanation. Filtering affects the display only, not reports.
-3. The **Privacy-minimized export** switch defaults to on. **Export report** saves a limited HTML or JSON summary. Deselect the switch and confirm the privacy warning to export a full local report. Keep full reports private.
+3. The **Privacy-minimized export** switch defaults to on. **Export privacy summary** saves a limited HTML or JSON summary. Deselect the switch; the button changes to **Export full report**. Confirm the privacy warning to export a full local report. Keep full reports private.
 4. Select **Compare earlier JSON** to compare the current baseline to an earlier full report from the same authorized workstation. The Comparison tab distinguishes changes from collector/field availability changes. Select **Export comparison** in the Comparison tab to save HTML or JSON. The toolkit does not verify workstation identity or classify changes as improvements or regressions. A fresh successful scan clears the previous comparison.
 
 ### Synthetic demo (no endpoint queries)
@@ -39,7 +39,7 @@ Each command performs an independent scan. To validate a matched HTML/JSON pair,
 py -3 .\validate_reports.py "path\to\report.json" --html "path\to\report.html"
 ```
 
-The validator checks report structure, findings, and matching rendered rows; it does not verify real-world security. The validator accepts full v1.0 and v1.1-dev reports, not the intentionally different privacy-summary or comparison schema. For a matched full pair, turn privacy-minimized export off and save both formats from the same snapshot.
+The validator checks report structure, findings, and matching rendered rows; it does not verify real-world security. The validator accepts full v1.0 and v1.1-dev reports, not the intentionally different privacy-summary or comparison schema. For a matched full pair, turn privacy-minimized export off, confirm the button reads **Export full report**, and save both formats from the same snapshot. The validator identifies mistakenly selected summaries and comparisons and missing JSON or HTML files without printing endpoint values.
 
 ### Privacy-minimized reporting (new in v1.1 development)
 
