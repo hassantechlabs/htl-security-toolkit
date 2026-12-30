@@ -1,6 +1,6 @@
-# Hassan Tech Labs | Security Toolkit v1.1
+# Hassan Tech Labs | Security Toolkit v1.1.1
 
-**Version 1.1 | MIT License.** See the [GitHub releases](https://github.com/hassantechlabs/htl-security-toolkit/releases) for published versions and release assets. A development-branch checkout is not a published release.
+**Version 1.1.1 | MIT License.** See the [GitHub releases](https://github.com/hassantechlabs/htl-security-toolkit/releases) for published versions and release assets. A development-branch checkout is not a published release.
 
 A local, read-only Windows endpoint configuration baseline and network inventory tool. This is not a malware scanner, an EDR product, a vulnerability scanner, a forensic toolkit, or a security certification.
 
@@ -39,7 +39,7 @@ Each command performs an independent scan. To validate a matched HTML/JSON pair,
 py -3 .\validate_reports.py "path\to\report.json" --html "path\to\report.html"
 ```
 
-The validator checks report structure, findings, and matching rendered rows; it does not verify real-world security. The default validator accepts full v1.0, v1.1-dev and v1.1 reports. Use the separate `--privacy` mode for privacy summaries and comparisons. For a matched full pair, turn privacy-minimized export off, confirm the button reads **Export full report**, and save both formats from the same snapshot. The validator identifies mistakenly selected report types and missing JSON or HTML files without printing endpoint values.
+The validator checks report structure, findings, and matching rendered rows; it does not verify real-world security. The default validator accepts full v1.0, v1.1-dev, v1.1 and v1.1.1 reports. Use the separate `--privacy` mode for privacy summaries and comparisons. For a matched full pair, turn privacy-minimized export off, confirm the button reads **Export full report**, and save both formats from the same snapshot. The validator identifies mistakenly selected report types and missing JSON or HTML files without printing endpoint values.
 
 ### Privacy-minimized reporting (new in v1.1)
 
@@ -52,9 +52,8 @@ Omit `--demo` only on a Windows workstation you own or are authorized to inspect
 
 The summary uses a **fixed allowlist** of collection statuses and security check categories: firewall enablement, Defender enablement and signature age bucket, and low disk free space category. It intentionally omits arbitrary text, exact timestamps, device and adapter names, IP/gateway/DNS values, disk IDs and capacities, startup paths/names, process names, and raw error messages. The summary retains security posture and therefore is still sensitive. It is not guaranteed anonymous or automatically safe to publish. Review it before sharing; synthetic demo output remains the preferred public example.
 
-#### Development branch: offline redaction and validation
+#### Offline redaction and validation (v1.1.1)
 
-These additions are unreleased and do not change the published v1.1 release.
 Convert an existing full JSON baseline without running the Windows collectors:
 
 ```powershell
@@ -64,7 +63,7 @@ py -3 .\validate_reports.py .\HTL-Share-Summary.json --html .\HTL-Share-Summary.
 ```
 
 Omit `--output` to print the privacy JSON to stdout. Offline conversion accepts full v1.0,
-v1.1-dev and v1.1 JSON files up to 8 MiB and refuses to overwrite the source baseline
+v1.1-dev, v1.1 and v1.1.1 JSON files up to 8 MiB and refuses to overwrite the source baseline
 (including links to the same file). Do not combine `--redact-from` with scanning or comparison flags.
 The GUI still defaults to privacy mode and requires confirmation for full exports;
 suggested privacy/comparison filenames no longer include timestamps.
@@ -76,7 +75,7 @@ or a comparison. Both files are limited to 8 MiB for this mode. It verifies stru
 allowlisting and exact rendered content, not the accuracy of a source scan, the identity
 of the workstation or proof of anonymity. A privacy summary retains controlled statuses
 and availability, not full finding text, drive-level details, inventory, or exact timestamps.
-It cannot replace the original private baseline for detailed troubleshooting.
+It cannot replace the original private baseline for detailed troubleshooting. Older toolkit versions may reject reports labeled 1.1.1; use the current validator for older and current exports.
 
 ### Baseline comparison (new in v1.1)
 
@@ -128,6 +127,8 @@ Run the tests locally with:
 py -3 -m unittest discover -v
 ```
 
+For v1.1.1, see the [release notes](docs/V1.1.1-RELEASE-NOTES.md) and [acceptance record](docs/V1.1.1-ACCEPTANCE-RESULTS.md).
+
 For v1.1 testing, follow the [v1.1 acceptance plan](docs/V1.1-ACCEPTANCE-PLAN.md). See the [v1.1 acceptance record](docs/V1.1-ACCEPTANCE-RESULTS.md) for the scope and limits of functional testing.
 
 See [security and privacy](SECURITY.md), [contributing](CONTRIBUTING.md), and [changelog](CHANGELOG.md).
@@ -139,5 +140,6 @@ Distributed under the [MIT License](LICENSE). The software is provided as-is, wi
 ## Roadmap
 
 - v1.1: privacy-minimized reporting, baseline comparison/export and findings filtering.
+- v1.1.1: offline redaction, strict privacy export validation and filename minimization.
 - v1.2: maintenance and baseline usability improvements. Active connectivity probes belong in the separate planned HTL Network Diagnostics project.
 - v2: explore native Linux and macOS collectors.

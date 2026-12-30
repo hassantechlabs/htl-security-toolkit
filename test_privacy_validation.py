@@ -197,7 +197,7 @@ class PrivacyValidationTests(unittest.TestCase):
     def test_offline_redaction_from_saved_full_report(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            for version in ("1.0", "1.1-dev", "1.1"):
+            for version in ("1.0", "1.1-dev", "1.1", "1.1.1"):
                 self.raw["version"] = version
                 source = root / "full.json"
                 htl.export_report(self.raw, source)

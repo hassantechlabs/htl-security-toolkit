@@ -127,14 +127,19 @@ class ReportToolsTests(unittest.TestCase):
             self.assertEqual(validate_json(self.report)['collected'],8)
             validate_html(self.report,p.read_text(encoding='utf-8'))
 
-    def test_v1_1_release_and_preview_reports_are_compatible(self):
-        self.assertEqual(self.report['version'],'1.1')
-        preview=copy.deepcopy(self.report)
-        preview['version']='1.1-dev'
-        self.assertEqual(validate_json(preview)['collected'],8)
-        self.assertEqual(share_summary(preview)['source_version'],'1.1-dev')
-        self.assertEqual(share_summary(self.report)['source_version'],'1.1')
-        self.assertTrue(all(row['change']=='Unchanged' for row in compare_baselines(preview,self.report)['items']))
+    def test_v1_1_1_and_older_reports_are_compatible(self):
+        self.assertEqual(htl.VERSION, '1.1.1')
+        self.assertEqual(self.report['version'], '1.1.1')
+        self.assertEqual(validate_json(self.report)['collected'], 8)
+        self.assertEqual(share_summary(self.report)['source_version'], '1.1.1')
+        for version in ('1.0', '1.1-dev', '1.1'):
+            with self.subTest(version=version):
+                older = copy.deepcopy(self.report)
+                older['version'] = version
+                self.assertEqual(validate_json(older)['collected'], 8)
+                self.assertEqual(share_summary(older)['source_version'], version)
+                self.assertTrue(all(row['change'] == 'Unchanged'
+                                    for row in compare_baselines(older, self.report)['items']))
 
     def test_demo_copies_are_independent(self):
         self.report['sections']['network']['data'][0]['adapter']='MUTATED'
