@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1
+
+- Add default privacy-minimized GUI exports and opt-in headless `--redact` HTML/JSON summaries.
+- Add local-only comparison of earlier and current full JSON baselines, reporting controlled security-check and collector-availability changes.
+- Reject demo/local mixing and protect comparison input reports from overwrite; retain unknown values and do not infer security regressions.
+- Retain raw v1.0 and v1.1-dev report compatibility; isolate synthetic demo snapshots from each other.
+- Add findings filtering and search, a full selected-finding explanation, and a GUI comparison export.
+- Disable report/comparison export during collection and clear stale comparisons after a successful refresh.
+- Make the export button label reflect the active privacy/full mode; distinguish summary/comparison files and missing or unreadable files in the validator.
+- Add thirteen synthetic regression tests, including sensitive-data fixtures, filtering, validator errors, and preview-to-release report compatibility (23 total).
+- Add an opt-in synthetic desktop acceptance harness; functional preview testing passed on two Windows workstations. See the acceptance record for limitations.
+
 ## 1.0
 
 - Original Python/Tkinter desktop interface and eight read-only Windows PowerShell data collectors.

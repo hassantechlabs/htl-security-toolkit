@@ -1,6 +1,8 @@
-# Hassan Tech Labs | Security Toolkit v1.0
+# Hassan Tech Labs | Security Toolkit v1.1
 
-**Version 1.0 | MIT License.** A local, read-only Windows endpoint configuration baseline and network inventory tool. This is not a malware scanner, an EDR product, a vulnerability scanner, a forensic toolkit, or a security certification.
+**Version 1.1 | MIT License.** See the [GitHub releases](https://github.com/hassantechlabs/htl-security-toolkit/releases) for published versions and release assets. A development-branch checkout is not a published release.
+
+A local, read-only Windows endpoint configuration baseline and network inventory tool. This is not a malware scanner, an EDR product, a vulnerability scanner, a forensic toolkit, or a security certification.
 
 ## Quick start
 
@@ -12,8 +14,9 @@ Requirements: Windows 10/11, Windows PowerShell, and Python 3.10+ with Tkinter. 
    py -3 .\htl_security_toolkit.py
    ```
 
-2. The overview and five detail tabs automatically populate from a baseline scan. Use **Run baseline** to refresh.
-3. Use **Export report** to save HTML or JSON locally. Keep real reports private. Export both formats from the same baseline without running another scan between exports if you want to compare them.
+2. The overview and five detail tabs automatically populate from a baseline scan. Use **Run baseline** to refresh. Filter Overview findings by status or search their check names and descriptions; select a finding to view its full explanation. Filtering affects the display only, not reports.
+3. The **Privacy-minimized export** switch defaults to on. **Export privacy summary** saves a limited HTML or JSON summary. Deselect the switch; the button changes to **Export full report**. Confirm the privacy warning to export a full local report. Keep full reports private.
+4. Select **Compare earlier JSON** to compare the current baseline to an earlier full report from the same authorized workstation. The Comparison tab distinguishes changes from collector/field availability changes. Select **Export comparison** in the Comparison tab to save HTML or JSON. The toolkit does not verify workstation identity or classify changes as improvements or regressions. A fresh successful scan clears the previous comparison.
 
 ### Synthetic demo (no endpoint queries)
 
@@ -36,7 +39,28 @@ Each command performs an independent scan. To validate a matched HTML/JSON pair,
 py -3 .\validate_reports.py "path\to\report.json" --html "path\to\report.html"
 ```
 
-The validator checks report structure, findings, and matching rendered rows; it does not verify real-world security.
+The validator checks report structure, findings, and matching rendered rows; it does not verify real-world security. The validator accepts full v1.0, v1.1-dev and v1.1 reports, not the intentionally different privacy-summary or comparison schema. For a matched full pair, turn privacy-minimized export off, confirm the button reads **Export full report**, and save both formats from the same snapshot. The validator identifies mistakenly selected summaries and comparisons and missing JSON or HTML files without printing endpoint values.
+
+### Privacy-minimized reporting (new in v1.1)
+
+```powershell
+py -3 .\htl_security_toolkit.py --demo --scan --redact --output .\HTL-Share-Summary.json
+py -3 .\htl_security_toolkit.py --demo --scan --redact --output .\HTL-Share-Summary.html
+```
+
+Omit `--demo` only on a Windows workstation you own or are authorized to inspect. Without `--redact`, existing CLI full-report behavior is unchanged.
+
+The summary uses a **fixed allowlist** of collection statuses and security check categories: firewall enablement, Defender enablement and signature age bucket, and low disk free space category. It intentionally omits arbitrary text, exact timestamps, device and adapter names, IP/gateway/DNS values, disk IDs and capacities, startup paths/names, process names, and raw error messages. The summary retains security posture and therefore is still sensitive. It is not guaranteed anonymous or automatically safe to publish. Review it before sharing; synthetic demo output remains the preferred public example.
+
+### Baseline comparison (new in v1.1)
+
+Keep two raw JSON files privately, collected at different times on the **same** workstation:
+
+```powershell
+py -3 .\htl_security_toolkit.py --compare .\earlier.json .\current.json --output .\HTL-Comparison.html
+```
+
+Use a `.json` output or omit `--output` to get structured results. Comparison reads local files only and never collects, executes embedded commands, sends network requests, or modifies settings. It compares the controlled summary's checks and collector availability, not all raw inventory or exact numerical metrics. It rejects mixing demo/local modes, treats unavailable fields as unknown, and protects the input filenames against overwrite. File size is limited to 8 MiB per input. Workstation identity, chronology, and actual security impact must be verified by the operator. See [v1.1 acceptance plan](docs/V1.1-ACCEPTANCE-PLAN.md).
 
 ## What is collected
 
@@ -69,7 +93,7 @@ Actual reports may include device models, internal network settings and startup 
 ## Validation
 
 - Synthetic unit tests and automated CI cover Python 3.10/3.13 on Windows and Ubuntu.
-- Two Windows workstations have passed functional GUI and report generation tests; the second also passed all ten local unit tests, baseline refresh, matched HTML/JSON validation and independent Windows field comparisons.
+- For the stable v1.0 release, two Windows workstations passed functional GUI and report generation tests; the second also passed all ten local unit tests, baseline refresh, matched HTML/JSON validation and independent Windows field comparisons.
 - Synthetic CI and report validation do not establish live endpoint security, accuracy of every collector, or universal Windows compatibility. See the [acceptance checklist](docs/ACCEPTANCE-TEST.md) for the recorded evidence and release checks.
 
 Run the tests locally with:
@@ -77,6 +101,8 @@ Run the tests locally with:
 ```powershell
 py -3 -m unittest discover -v
 ```
+
+For v1.1 testing, follow the [v1.1 acceptance plan](docs/V1.1-ACCEPTANCE-PLAN.md). See the [v1.1 acceptance record](docs/V1.1-ACCEPTANCE-RESULTS.md) for the scope and limits of functional testing.
 
 See [security and privacy](SECURITY.md), [contributing](CONTRIBUTING.md), and [changelog](CHANGELOG.md).
 
@@ -86,6 +112,6 @@ Distributed under the [MIT License](LICENSE). The software is provided as-is, wi
 
 ## Roadmap
 
-- v1.1: improved diagnostics and report redaction.
-- v1.2: opt-in connectivity checks and process details with privacy controls.
+- v1.1: privacy-minimized reporting, baseline comparison/export and findings filtering.
+- v1.2: maintenance and baseline usability improvements. Active connectivity probes belong in the separate planned HTL Network Diagnostics project.
 - v2: explore native Linux and macOS collectors.

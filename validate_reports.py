@@ -1,4 +1,4 @@
-"""Privacy-preserving structural and consistency validator for HTL v1.0 exports."""
+"""Privacy-preserving structural and consistency validator for HTL full baseline exports."""
 from __future__ import annotations
 import argparse
 from collections import Counter
@@ -7,7 +7,8 @@ import json
 from pathlib import Path
 import sys
 
-from htl_security_toolkit import SECTIONS, VERSION, detail_rows, findings
+from htl_security_toolkit import SECTIONS, detail_rows, findings
+from report_tools import REPORT_VERSIONS
 
 
 class ValidationError(ValueError):
@@ -52,7 +53,13 @@ class ReportHTML(HTMLParser):
 
 
 def validate_json(report):
-    if not isinstance(report, dict) or report.get("version") != VERSION:
+    if isinstance(report, dict):
+        if report.get("report_type") == "htl-privacy-summary":
+            raise ValidationError("This is a privacy summary, not a full baseline. For pair validation, disable privacy-minimized export and save full JSON and HTML from the same snapshot.")
+        if report.get("report_type") == "htl-baseline-comparison":
+            raise ValidationError("This is a baseline comparison, not a full baseline. Select a full JSON baseline instead.")
+    if (not isinstance(report, dict) or not isinstance(report.get("version"), str)
+            or report["version"] not in REPORT_VERSIONS):
         raise ValidationError("Unsupported or missing report version.")
     if report.get("mode") not in ("local", "demo"):
         raise ValidationError("Invalid or missing report mode.")
@@ -98,7 +105,7 @@ def validate_html(report, markup):
     parser.feed(markup)
     parser.close()
     expected_headings = [
-        f"HTL Security Toolkit v{VERSION}", "Baseline review",
+        f"HTL Security Toolkit v{report['version']}", "Baseline review",
         *(s["title"] for s in report["sections"].values()),
     ]
     if parser.headings != expected_headings:
@@ -118,10 +125,21 @@ def main(argv=None):
     p.add_argument("--html", type=Path, help="HTML report exported from the same scan.")
     args = p.parse_args(argv)
     try:
-        report = json.loads(args.json_report.read_text(encoding="utf-8-sig"))
+        if not args.json_report.is_file():
+            raise ValidationError("JSON baseline file not found. Check the saved filename and folder.")
+        try:
+            report = json.loads(args.json_report.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError, UnicodeError):
+            raise ValidationError("Could not read valid JSON from the baseline file.") from None
         result = validate_json(report)
         if args.html:
-            validate_html(report, args.html.read_text(encoding="utf-8-sig"))
+            if not args.html.is_file():
+                raise ValidationError("HTML report file not found. Check the saved filename and folder.")
+            try:
+                markup = args.html.read_text(encoding="utf-8-sig")
+            except (OSError, UnicodeError):
+                raise ValidationError("Could not read the HTML report file.") from None
+            validate_html(report, markup)
     except ValidationError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
