@@ -1,0 +1,40 @@
+name: Portable Windows prototype
+on:
+  push:
+    branches:
+      - prototype/v1.2-portable-windows
+    paths:
+      - 'packaging/**'
+      - '.github/workflows/portable-windows-prototype.yml'
+permissions:
+  contents: read
+jobs:
+  windows-x64:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: 'x64'
+      - name: Source unit tests
+        run: python -m unittest discover -v
+      - name: Build portable prototype
+        shell: pwsh
+        run: .\packaging\Build-Portable.ps1 -OutputDirectory .\portable-prototype
+      - name: Synthetic executable acceptance
+        shell: pwsh
+        run: .\packaging\Test-Portable.ps1 -BuildDirectory .\portable-prototype
+      - name: Upload development artifacts only
+        uses: actions/upload-artifact@v4
+        with:
+          name: HTL-Portable-Windows-x64-PROTOTYPE
+          path: |
+            portable-prototype/*.exe
+            portable-prototype/SHA256SUMS.txt
+            portable-prototype/build-dependencies.txt
+            portable-prototype/LICENSE
+            portable-prototype/PORTABLE-PROTOTYPE.md
+          if-no-files-found: error
+          retention-days: 7
