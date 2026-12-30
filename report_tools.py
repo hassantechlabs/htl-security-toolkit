@@ -11,7 +11,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-REPORT_VERSIONS = frozenset(("1.0", "1.1-dev"))
+REPORT_VERSIONS = frozenset(("1.0", "1.1-dev", "1.1"))
 SECTION_KEYS = ("system", "network", "connections", "firewall", "defender",
                 "antivirus", "startup", "processes")
 PROFILES = ("Domain", "Private", "Public")
@@ -43,7 +43,7 @@ def read_baseline(path: Path) -> dict:
 def _validated_sections(report: Any) -> dict:
     if (not isinstance(report, dict) or not isinstance(report.get("version"), str)
             or report["version"] not in REPORT_VERSIONS):
-        raise ValueError("Expected a raw HTL v1.0 or v1.1 development baseline.")
+        raise ValueError("Expected a raw HTL v1.0, v1.1-dev, or v1.1 baseline.")
     if report.get("mode") not in ("demo", "local"):
         raise ValueError("Invalid baseline mode.")
     sections = report.get("sections")

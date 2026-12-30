@@ -1,6 +1,6 @@
-# Hassan Tech Labs | Security Toolkit v1.1 development
+# Hassan Tech Labs | Security Toolkit v1.1
 
-**Version 1.1-dev | MIT License.** Work in progress; [v1.0](https://github.com/hassantechlabs/htl-security-toolkit/tree/v1.0) remains the stable release. Windows acceptance testing is pending for the new controls.
+**Version 1.1 | MIT License.** See the [GitHub releases](https://github.com/hassantechlabs/htl-security-toolkit/releases) for published versions and release assets. A development-branch checkout is not a published release.
 
 A local, read-only Windows endpoint configuration baseline and network inventory tool. This is not a malware scanner, an EDR product, a vulnerability scanner, a forensic toolkit, or a security certification.
 
@@ -39,9 +39,9 @@ Each command performs an independent scan. To validate a matched HTML/JSON pair,
 py -3 .\validate_reports.py "path\to\report.json" --html "path\to\report.html"
 ```
 
-The validator checks report structure, findings, and matching rendered rows; it does not verify real-world security. The validator accepts full v1.0 and v1.1-dev reports, not the intentionally different privacy-summary or comparison schema. For a matched full pair, turn privacy-minimized export off, confirm the button reads **Export full report**, and save both formats from the same snapshot. The validator identifies mistakenly selected summaries and comparisons and missing JSON or HTML files without printing endpoint values.
+The validator checks report structure, findings, and matching rendered rows; it does not verify real-world security. The validator accepts full v1.0, v1.1-dev and v1.1 reports, not the intentionally different privacy-summary or comparison schema. For a matched full pair, turn privacy-minimized export off, confirm the button reads **Export full report**, and save both formats from the same snapshot. The validator identifies mistakenly selected summaries and comparisons and missing JSON or HTML files without printing endpoint values.
 
-### Privacy-minimized reporting (new in v1.1 development)
+### Privacy-minimized reporting (new in v1.1)
 
 ```powershell
 py -3 .\htl_security_toolkit.py --demo --scan --redact --output .\HTL-Share-Summary.json
@@ -52,7 +52,7 @@ Omit `--demo` only on a Windows workstation you own or are authorized to inspect
 
 The summary uses a **fixed allowlist** of collection statuses and security check categories: firewall enablement, Defender enablement and signature age bucket, and low disk free space category. It intentionally omits arbitrary text, exact timestamps, device and adapter names, IP/gateway/DNS values, disk IDs and capacities, startup paths/names, process names, and raw error messages. The summary retains security posture and therefore is still sensitive. It is not guaranteed anonymous or automatically safe to publish. Review it before sharing; synthetic demo output remains the preferred public example.
 
-### Baseline comparison (new in v1.1 development)
+### Baseline comparison (new in v1.1)
 
 Keep two raw JSON files privately, collected at different times on the **same** workstation:
 
@@ -102,7 +102,7 @@ Run the tests locally with:
 py -3 -m unittest discover -v
 ```
 
-For v1.1 testing, follow the [v1.1 acceptance plan](docs/V1.1-ACCEPTANCE-PLAN.md). The development branch is not a stable release.
+For v1.1 testing, follow the [v1.1 acceptance plan](docs/V1.1-ACCEPTANCE-PLAN.md). See the [v1.1 acceptance record](docs/V1.1-ACCEPTANCE-RESULTS.md) for the scope and limits of functional testing.
 
 See [security and privacy](SECURITY.md), [contributing](CONTRIBUTING.md), and [changelog](CHANGELOG.md).
 
@@ -112,6 +112,6 @@ Distributed under the [MIT License](LICENSE). The software is provided as-is, wi
 
 ## Roadmap
 
-- v1.1 development: privacy-minimized reporting, baseline comparison, comparison export and findings filtering implemented; Windows acceptance checks remain before release.
-- v1.2: opt-in connectivity checks and process details with privacy controls.
+- v1.1: privacy-minimized reporting, baseline comparison/export and findings filtering.
+- v1.2: maintenance and baseline usability improvements. Active connectivity probes belong in the separate planned HTL Network Diagnostics project.
 - v2: explore native Linux and macOS collectors.
