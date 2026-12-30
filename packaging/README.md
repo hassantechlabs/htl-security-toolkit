@@ -1,0 +1,33 @@
+# HTL Security Toolkit portable Windows packaging prototype
+
+This is a development-only v1.2 packaging experiment based on the unchanged v1.1.1 application. The built app still correctly reports v1.1.1. No new public release, installation, elevation, or collector behavior is introduced.
+
+## Build on a trusted Windows x64 workstation
+
+Use 64-bit Python 3.12 with Tkinter on the build machine. A network connection to PyPI is needed to install the pinned PyInstaller 6.18.0 build tool and its dependencies in a temporary venv. The intended user does not need a separate Python installation. From the repository root:
+
+    .\packaging\Build-Portable.ps1 -Python python -OutputDirectory .\portable-prototype
+    .\packaging\Test-Portable.ps1 -BuildDirectory .\portable-prototype
+
+Choose a new destination directory; the build will not overwrite an existing one.
+
+## Output (unsigned, evaluation only)
+
+- HTL-Security-Toolkit.exe: windowed GUI; double-click to open. Launch with --demo for synthetic data.
+- HTL-Security-Toolkit-CLI.exe: console application with original options and machine-readable stdout.
+- HTL-Validate-Reports.exe: console report validator.
+- SHA256SUMS.txt, build-dependencies.txt, LICENSE, PORTABLE-PROTOTYPE.md.
+
+Standalone executables embed Python and may extract temporary runtime files at startup. Windows PowerShell is still required for real endpoint collectors. No admin privileges are required. Do not run on unauthorized equipment. Do not bypass SmartScreen, endpoint protection or employer policy. Executables are not signed, and checksums verify integrity, not publisher trust.
+
+## Release gates
+
+1. Automated Windows x64 build, source unit tests, synthetic CLI/validator and checksum acceptance.
+2. Independently verify on ORION and ALPHA or disposable authorized test VMs, ideally one without Python installed. Launch GUI in demo, test all seven tabs, search/Clear, synthetic comparison, privacy default, full-export confirmation, both HTML/JSON export types, offline CLI stdout and validation. Close and repeat from paths with spaces. Keep all outputs private.
+3. Confirm real local collectors work without elevation or extra console windows on an authorized test workstation. Compare same-snapshot reports with v1.1.1; no real baseline in CI or public artifacts. Investigate bundled DLL search behavior with PowerShell if collectors differ.
+4. Confirm no unintended outbound connections or setting changes. Verify artifact checksums, dependencies, bundled license notices, and distribution/AV review; choose signing strategy. The dependency freeze is a record, not a fully reproducible lock.
+5. Only after acceptance and Hassan's approval, update application version, release notes and distribution assets. Keep the source release alongside the EXE distribution. Do not change or replace v1.1.1.
+
+The CI workflow constructs short-lived development artifacts from synthetic data only; it does not publish a GitHub release or tag.
+
+Reference: https://pyinstaller.org/en/stable/operating-mode.html
