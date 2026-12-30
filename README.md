@@ -39,7 +39,7 @@ Each command performs an independent scan. To validate a matched HTML/JSON pair,
 py -3 .\validate_reports.py "path\to\report.json" --html "path\to\report.html"
 ```
 
-The validator checks report structure, findings, and matching rendered rows; it does not verify real-world security. The validator accepts full v1.0, v1.1-dev and v1.1 reports, not the intentionally different privacy-summary or comparison schema. For a matched full pair, turn privacy-minimized export off, confirm the button reads **Export full report**, and save both formats from the same snapshot. The validator identifies mistakenly selected summaries and comparisons and missing JSON or HTML files without printing endpoint values.
+The validator checks report structure, findings, and matching rendered rows; it does not verify real-world security. The default validator accepts full v1.0, v1.1-dev and v1.1 reports. Use the separate `--privacy` mode for privacy summaries and comparisons. For a matched full pair, turn privacy-minimized export off, confirm the button reads **Export full report**, and save both formats from the same snapshot. The validator identifies mistakenly selected report types and missing JSON or HTML files without printing endpoint values.
 
 ### Privacy-minimized reporting (new in v1.1)
 
@@ -51,6 +51,32 @@ py -3 .\htl_security_toolkit.py --demo --scan --redact --output .\HTL-Share-Summ
 Omit `--demo` only on a Windows workstation you own or are authorized to inspect. Without `--redact`, existing CLI full-report behavior is unchanged.
 
 The summary uses a **fixed allowlist** of collection statuses and security check categories: firewall enablement, Defender enablement and signature age bucket, and low disk free space category. It intentionally omits arbitrary text, exact timestamps, device and adapter names, IP/gateway/DNS values, disk IDs and capacities, startup paths/names, process names, and raw error messages. The summary retains security posture and therefore is still sensitive. It is not guaranteed anonymous or automatically safe to publish. Review it before sharing; synthetic demo output remains the preferred public example.
+
+#### Development branch: offline redaction and validation
+
+These additions are unreleased and do not change the published v1.1 release.
+Convert an existing full JSON baseline without running the Windows collectors:
+
+```powershell
+py -3 .\htl_security_toolkit.py --redact-from .\private-baseline.json --output .\HTL-Share-Summary.json
+py -3 .\htl_security_toolkit.py --redact-from .\private-baseline.json --output .\HTL-Share-Summary.html
+py -3 .\validate_reports.py .\HTL-Share-Summary.json --html .\HTL-Share-Summary.html --privacy
+```
+
+Omit `--output` to print the privacy JSON to stdout. Offline conversion accepts full v1.0,
+v1.1-dev and v1.1 JSON files up to 8 MiB and refuses to overwrite the source baseline
+(including links to the same file). Do not combine `--redact-from` with scanning or comparison flags.
+The GUI still defaults to privacy mode and requires confirmation for full exports;
+suggested privacy/comparison filenames no longer include timestamps.
+
+`--privacy` checks the existing schema version 1, rejecting unexpected keys, uncontrolled
+values, duplicate JSON keys, inconsistent rows and noncanonical HTML (including hidden
+markup). It supports standalone JSON or a JSON/HTML pair for either a privacy summary
+or a comparison. Both files are limited to 8 MiB for this mode. It verifies structural
+allowlisting and exact rendered content, not the accuracy of a source scan, the identity
+of the workstation or proof of anonymity. A privacy summary retains controlled statuses
+and availability, not full finding text, drive-level details, inventory, or exact timestamps.
+It cannot replace the original private baseline for detailed troubleshooting.
 
 ### Baseline comparison (new in v1.1)
 

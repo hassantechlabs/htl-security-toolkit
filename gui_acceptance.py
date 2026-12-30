@@ -15,7 +15,7 @@ from tkinter import ttk, filedialog, messagebox
 from unittest.mock import patch
 
 import htl_security_toolkit as htl
-from validate_reports import validate_json, validate_html
+from validate_reports import validate_json, validate_html, validate_privacy_json, validate_privacy_html
 
 
 def require(condition, message):
@@ -43,6 +43,7 @@ def main():
         htl.export_report(original_collect(True), baseline)
         before = digest(baseline)
         share = folder / "privacy.json"
+        share_html = folder / "privacy.html"
         full_json = folder / "full.json"
         full_html = folder / "full.html"
         comparison = folder / "comparison.json"
@@ -98,13 +99,17 @@ def main():
                     print("PASS: seven tabs, status filtering, search and Clear", flush=True)
 
                     save.invoke()
+                    require(save_dialog.call_args.kwargs["initialfile"] == "HTL-Share-Summary.html", "Privacy filename contains scan metadata")
+                    save.invoke()
                     data = json.loads(share.read_text(encoding="utf-8"))
+                    validate_privacy_json(data)
+                    validate_privacy_html(data, share_html.read_text(encoding="utf-8"))
                     require(data.get("report_type") == "htl-privacy-summary" and data.get("source_mode") == "demo", "Privacy export was not a demo summary")
                     privacy = find(tk.Checkbutton, lambda w: "Privacy-minimized" in w.cget("text"))
                     privacy.invoke()
                     require(save.cget("text") == "Export full report", "Full export label did not update")
                     save.invoke()  # decline warning; must not open save dialog
-                    require(save_dialog.call_count == 1 and not full_json.exists(), "Declining full-report warning did not cancel export")
+                    require(save_dialog.call_count == 2 and not full_json.exists(), "Declining full-report warning did not cancel export")
                     save.invoke()  # accept, full JSON
                     save.invoke()  # accept, full HTML, same snapshot
                     raw = json.loads(full_json.read_text(encoding="utf-8"))
@@ -121,6 +126,8 @@ def main():
                     comp_save = button("Export comparison")
                     comp_save.invoke()
                     saved = json.loads(comparison.read_text(encoding="utf-8"))
+                    validate_privacy_json(saved)
+                    require(save_dialog.call_args.kwargs["initialfile"] == "HTL-Comparison.html", "Comparison filename contains scan metadata")
                     require(saved.get("report_type") == "htl-baseline-comparison" and saved.get("source_mode") == "demo", "Comparison export missing")
                     comp_save.invoke()  # attempt to overwrite the disposable comparison input
                     require(error_dialog.call_count == 1 and "must not overwrite" in str(error_dialog.call_args.args[1]), "Comparison overwrite guard did not report rejection")
@@ -129,7 +136,7 @@ def main():
                     button("Run baseline").invoke()
                     wait_for(lambda: str(save.cget("state")) == "normal", "Refresh did not complete")
                     require(not comp.get_children() and str(comp_save.cget("state")) == "disabled", "Refresh did not clear stale comparison")
-                    require(confirm_dialog.call_count == 3 and save_dialog.call_count == 5 and open_dialog.call_count == 1, "Unexpected file dialog or warning count")
+                    require(confirm_dialog.call_count == 3 and save_dialog.call_count == 6 and open_dialog.call_count == 1, "Unexpected file dialog or warning count")
                     print("PASS: refresh cleared previous comparison", flush=True)
                     result["passed"] = True
                 except Exception as exc:
@@ -143,7 +150,7 @@ def main():
         try:
             with patch.object(tk, "Tk", side_effect=factory), \
                  patch.object(htl, "collect", side_effect=safe_collect), \
-                 patch.object(filedialog, "asksaveasfilename", side_effect=[str(share),str(full_json),str(full_html),str(comparison),str(baseline)]) as save_dialog, \
+                 patch.object(filedialog, "asksaveasfilename", side_effect=[str(share),str(share_html),str(full_json),str(full_html),str(comparison),str(baseline)]) as save_dialog, \
                  patch.object(filedialog, "askopenfilename", return_value=str(baseline)) as open_dialog, \
                  patch.object(messagebox, "askyesno", side_effect=[False,True,True]) as confirm_dialog, \
                  patch.object(messagebox, "showerror") as error_dialog:

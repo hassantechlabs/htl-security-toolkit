@@ -21,6 +21,15 @@ SHARE_NOTICE = ("Privacy-minimized summary. Raw inventory, addresses, device det
                 "paths, timestamps and free-text collector messages are omitted. "
                 "Security posture is still sensitive; review before sharing. "
                 "Not a security certification.")
+BOOLEAN_CHECKS = (*[f"{profile} firewall" for profile in PROFILES],
+                  "Defender antivirus", "Defender real-time protection",
+                  "Defender behavior monitoring")
+CHECK_VALUES = {
+    **{label: ("Enabled", "Disabled", UNKNOWN) for label in BOOLEAN_CHECKS},
+    "Defender signature age": ("Review: older than 7 days", "Within 7 days", UNKNOWN),
+    "Disk free space": ("Review: below 10%", "No reported disk below 10%", UNKNOWN),
+}
+AVAILABILITY_VALUES = ("Collected", "Unavailable")
 COMPARE_NOTICE = ("Compare only baselines from the same authorized workstation, in "
                   "chronological order. Identity is not verified. Changes and "
                   "availability differences do not prove an improvement or regression.")
@@ -145,12 +154,7 @@ def compare_baselines(previous: dict, current: dict) -> dict:
     for group in ("checks", "section_availability"):
         for label, before in old[group].items():
             after = new[group][label]
-            if before == after:
-                change = "Unknown in both" if before in (UNKNOWN, "Unavailable") else "Unchanged"
-            elif before in (UNKNOWN, "Unavailable") or after in (UNKNOWN, "Unavailable"):
-                change = "Availability changed"
-            else:
-                change = "Changed"
+            change = _change(before, after)
             rows.append({"category": "Security check" if group == "checks" else "Collector",
                          "item": label, "before": before, "after": after, "change": change})
     return {"report_type": "htl-baseline-comparison", "schema_version": 1,
@@ -159,15 +163,85 @@ def compare_baselines(previous: dict, current: dict) -> dict:
             "items": rows}
 
 
-def export_summary(summary: dict, path: Path) -> None:
-    """Write a generated summary or comparison as JSON or escaped, static HTML."""
-    if summary.get("report_type") not in ("htl-privacy-summary", "htl-baseline-comparison"):
-        raise ValueError("Unsupported summary type.")
-    if path.suffix.lower() == ".json":
-        path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        return
-    if path.suffix.lower() != ".html":
-        raise ValueError("Choose a .json or .html file.")
+def _change(before: str, after: str) -> str:
+    if before == after:
+        return "Unknown in both" if before in (UNKNOWN, "Unavailable") else "Unchanged"
+    if before in (UNKNOWN, "Unavailable") or after in (UNKNOWN, "Unavailable"):
+        return "Availability changed"
+    return "Changed"
+
+
+def validate_privacy_payload(payload: Any) -> None:
+    """Reject anything outside the published, fixed privacy schema.
+
+    Validate keys as well as values: unexpected metadata, free text and
+    duplicate comparison rows must never reach either file writer.
+    """
+    def require(condition):
+        if not condition:
+            raise ValueError("Privacy payload contains unexpected fields or values.")
+
+    def exact_keys(obj, keys):
+        return isinstance(obj, dict) and set(obj) == set(keys)
+
+    def allowed(value, choices):
+        return isinstance(value, str) and value in choices
+
+    require(isinstance(payload, dict))
+    require(type(payload.get("schema_version")) is int and payload["schema_version"] == 1)
+    require(allowed(payload.get("source_mode"), ("demo", "local")))
+    kind = payload.get("report_type")
+    if kind == "htl-privacy-summary":
+        require(exact_keys(payload, ("report_type", "schema_version", "source_version",
+                                    "source_mode", "notice", "section_availability", "checks")))
+        require(allowed(payload["source_version"], REPORT_VERSIONS))
+        require(payload["notice"] == SHARE_NOTICE)
+        require(exact_keys(payload["checks"], CHECK_VALUES))
+        require(exact_keys(payload["section_availability"], SECTION_KEYS))
+        for label, choices in CHECK_VALUES.items():
+            require(allowed(payload["checks"][label], choices))
+        for value in payload["section_availability"].values():
+            require(allowed(value, AVAILABILITY_VALUES))
+        # Unavailable collectors cannot claim definitive checks.
+        for section, labels in (
+            ("firewall", BOOLEAN_CHECKS[:3]),
+            ("defender", (*BOOLEAN_CHECKS[3:], "Defender signature age")),
+            ("system", ("Disk free space",)),
+        ):
+            if payload["section_availability"][section] == "Unavailable":
+                require(all(payload["checks"][label] == UNKNOWN for label in labels))
+    elif kind == "htl-baseline-comparison":
+        require(exact_keys(payload, ("report_type", "schema_version", "source_mode",
+                                    "notice", "items")))
+        require(payload["notice"] == COMPARE_NOTICE + " " + SHARE_NOTICE)
+        expected = {("Security check", label): choices for label, choices in CHECK_VALUES.items()}
+        expected.update({("Collector", label): AVAILABILITY_VALUES for label in SECTION_KEYS})
+        rows = payload["items"]
+        require(isinstance(rows, list) and len(rows) == len(expected))
+        seen = {}
+        for row in rows:
+            require(exact_keys(row, ("category", "item", "before", "after", "change")))
+            require(isinstance(row["category"], str) and isinstance(row["item"], str))
+            key = (row["category"], row["item"])
+            require(key in expected and key not in seen)
+            require(allowed(row["before"], expected[key]) and allowed(row["after"], expected[key]))
+            require(row["change"] == _change(row["before"], row["after"]))
+            seen[key] = row
+        for section, labels in (
+            ("firewall", BOOLEAN_CHECKS[:3]),
+            ("defender", (*BOOLEAN_CHECKS[3:], "Defender signature age")),
+            ("system", ("Disk free space",)),
+        ):
+            for side in ("before", "after"):
+                if seen[("Collector", section)][side] == "Unavailable":
+                    require(all(seen[("Security check", label)][side] == UNKNOWN for label in labels))
+    else:
+        raise ValueError("Unsupported privacy payload type.")
+
+
+def render_summary_html(summary: dict) -> str:
+    """Produce the canonical static HTML for a validated privacy payload."""
+    validate_privacy_payload(summary)
     esc = lambda x: html.escape(str(x), quote=True)
     is_compare = summary["report_type"] == "htl-baseline-comparison"
     title = "HTL Baseline Comparison" if is_compare else "HTL Privacy Summary"
@@ -183,10 +257,27 @@ def export_summary(summary: dict, path: Path) -> None:
         body = ("<h2>Security checks</h2>" + table(("Check", "Status"), summary["checks"].items())
                 + "<h2>Collector availability</h2>" + table(("Section", "Status"),
                                                              summary["section_availability"].items()))
-    path.write_text(f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+    return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>{title}</title><style>
 body{{font:16px system-ui;background:#0b1324;color:#e7edf8;max-width:1020px;margin:auto;padding:24px}}
 h1{{color:#69d2ef}} p{{line-height:1.5}} table{{border-collapse:collapse;width:100%;background:#14213a}}
 td,th{{padding:10px;text-align:left;border:1px solid #253653;overflow-wrap:anywhere}} .notice{{border-left:4px solid #69d2ef;padding:10px 15px}}
 </style><h1>{title}</h1><p>Mode: {esc(summary['source_mode'].upper())}</p>
-<p class="notice">{esc(summary['notice'])}</p>{body}</html>""", encoding="utf-8")
+<p class="notice">{esc(summary['notice'])}</p>{body}</html>"""
+
+
+def render_summary_json(summary: dict) -> str:
+    """Produce validated JSON for file and stdout exports."""
+    validate_privacy_payload(summary)
+    return json.dumps(summary, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+
+
+def export_summary(summary: dict, path: Path) -> None:
+    """Fail closed before writing any privacy summary or comparison."""
+    if path.suffix.lower() == ".json":
+        content = render_summary_json(summary)
+    elif path.suffix.lower() == ".html":
+        content = render_summary_html(summary)
+    else:
+        raise ValueError("Choose a .json or .html file.")
+    path.write_text(content, encoding="utf-8")

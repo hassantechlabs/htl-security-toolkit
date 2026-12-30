@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased: report redaction hardening
+
+- Centralize GUI and CLI privacy exports in `export_report(..., redact=True)` and reject malformed privacy payloads before writing either format.
+- Add offline conversion of saved full baselines via `--redact-from`, with input overwrite protection.
+- Add strict `validate_reports.py --privacy` support for v1.1 schema 1 summary and comparison JSON and matching canonical HTML; reject hidden content, extra fields and duplicate keys.
+- Remove exact timestamps from suggested GUI privacy export and comparison filenames.
+- Extend synthetic unit, CI and optional GUI acceptance coverage. Full exports, collectors, finding rules, comparison schema and published versions are unchanged.
+
 ## 1.1
 
 - Add default privacy-minimized GUI exports and opt-in headless `--redact` HTML/JSON summaries.

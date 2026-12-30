@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Compile source
-        run: python -m compileall -q htl_security_toolkit.py validate_reports.py
+        run: python -m compileall -q htl_security_toolkit.py report_tools.py validate_reports.py gui_acceptance.py
       - name: Run unit tests
         run: python -m unittest discover -v
       - name: Produce synthetic exports
@@ -29,3 +29,13 @@ jobs:
       # The independent demo invocations can have different timestamps.
       - name: Validate synthetic JSON
         run: python validate_reports.py demo.json
+      - name: Validate privacy summary pairs from one synthetic baseline
+        run: |
+          python htl_security_toolkit.py --redact-from demo.json --output privacy.json
+          python htl_security_toolkit.py --redact-from demo.json --output privacy.html
+          python validate_reports.py privacy.json --html privacy.html --privacy
+      - name: Validate privacy comparison pairs
+        run: |
+          python htl_security_toolkit.py --compare demo.json demo.json --output comparison.json
+          python htl_security_toolkit.py --compare demo.json demo.json --output comparison.html
+          python validate_reports.py comparison.json --html comparison.html --privacy

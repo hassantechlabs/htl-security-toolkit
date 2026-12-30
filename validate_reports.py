@@ -1,4 +1,4 @@
-"""Privacy-preserving structural and consistency validator for HTL full baseline exports."""
+"""Validate full HTL baseline pairs or fixed-schema privacy exports without printing endpoint values."""
 from __future__ import annotations
 import argparse
 from collections import Counter
@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 
 from htl_security_toolkit import SECTIONS, detail_rows, findings
-from report_tools import REPORT_VERSIONS
+from report_tools import MAX_REPORT_BYTES, REPORT_VERSIONS, render_summary_html, validate_privacy_payload
 
 
 class ValidationError(ValueError):
@@ -55,9 +55,9 @@ class ReportHTML(HTMLParser):
 def validate_json(report):
     if isinstance(report, dict):
         if report.get("report_type") == "htl-privacy-summary":
-            raise ValidationError("This is a privacy summary, not a full baseline. For pair validation, disable privacy-minimized export and save full JSON and HTML from the same snapshot.")
+            raise ValidationError("This is a privacy summary, not a full baseline. Use --privacy to validate it, or export a full pair from the same snapshot.")
         if report.get("report_type") == "htl-baseline-comparison":
-            raise ValidationError("This is a baseline comparison, not a full baseline. Select a full JSON baseline instead.")
+            raise ValidationError("This is a baseline comparison, not a full baseline. Use --privacy to validate it, or select a full JSON baseline instead.")
     if (not isinstance(report, dict) or not isinstance(report.get("version"), str)
             or report["version"] not in REPORT_VERSIONS):
         raise ValidationError("Unsupported or missing report version.")
@@ -119,33 +119,85 @@ def validate_html(report, markup):
         raise ValidationError("HTML rows differ from JSON rendering.")
 
 
+def validate_privacy_json(report):
+    """Verify the allowlisted shape and controlled values; never echo data."""
+    try:
+        validate_privacy_payload(report)
+    except ValueError:
+        raise ValidationError("Privacy report contains unexpected fields or values.") from None
+
+
+def validate_privacy_html(report, markup):
+    """Match canonical HTML in full, including hidden attributes/comments.
+
+    Row comparison alone could miss identifiers in markup or hidden content.
+    Older v1.1 summaries use the same canonical rendering. Line-ending
+    differences are permitted, but edited HTML is intentionally rejected.
+    """
+    validate_privacy_json(report)
+    if markup.replace("\r\n", "\n") != render_summary_html(report):
+        raise ValidationError("Privacy HTML differs from the canonical JSON rendering.")
+
+
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValidationError("Privacy JSON contains duplicate keys.")
+        result[key] = value
+    return result
+
+
+def _read_privacy_file(path):
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_REPORT_BYTES + 1)
+    if len(raw) > MAX_REPORT_BYTES:
+        raise ValidationError("Privacy export exceeds the 8 MiB validation limit.")
+    return raw.decode("utf-8-sig")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("json_report", type=Path)
     p.add_argument("--html", type=Path, help="HTML report exported from the same scan.")
+    p.add_argument("--privacy", action="store_true", help="Validate a privacy summary or comparison, not a full baseline.")
     args = p.parse_args(argv)
     try:
         if not args.json_report.is_file():
             raise ValidationError("JSON baseline file not found. Check the saved filename and folder.")
         try:
-            report = json.loads(args.json_report.read_text(encoding="utf-8-sig"))
-        except (OSError, ValueError, UnicodeError):
+            if args.privacy:
+                report = json.loads(_read_privacy_file(args.json_report), object_pairs_hook=_unique_object)
+            else:
+                report = json.loads(args.json_report.read_text(encoding="utf-8-sig"))
+        except ValidationError:
+            raise
+        except (OSError, ValueError, UnicodeError, RecursionError):
             raise ValidationError("Could not read valid JSON from the baseline file.") from None
-        result = validate_json(report)
+        if args.privacy:
+            validate_privacy_json(report)
+        else:
+            result = validate_json(report)
         if args.html:
             if not args.html.is_file():
                 raise ValidationError("HTML report file not found. Check the saved filename and folder.")
             try:
-                markup = args.html.read_text(encoding="utf-8-sig")
+                markup = _read_privacy_file(args.html) if args.privacy else args.html.read_text(encoding="utf-8-sig")
             except (OSError, UnicodeError):
                 raise ValidationError("Could not read the HTML report file.") from None
-            validate_html(report, markup)
+            (validate_privacy_html if args.privacy else validate_html)(report, markup)
     except ValidationError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
     except (OSError, ValueError, UnicodeError):
         print("FAIL: Could not read or parse the report file.", file=sys.stderr)
         return 1
+    if args.privacy:
+        print("PASS: Privacy JSON contains only the expected controlled fields and values.")
+        if args.html:
+            print("PASS: Privacy HTML matches the canonical JSON rendering.")
+        print("No endpoint values printed. Security posture remains sensitive; this is not proof of anonymity or endpoint security.")
+        return 0
     status = result["findings"]
     print("PASS: JSON structure and findings are consistent.")
     if args.html:

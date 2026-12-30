@@ -16,7 +16,7 @@ import subprocess
 import sys
 from typing import Any
 
-from report_tools import compare_baselines, export_summary, read_baseline, share_summary
+from report_tools import compare_baselines, export_summary, read_baseline, render_summary_json, share_summary
 
 VERSION = "1.1"
 SECTIONS = {
@@ -248,7 +248,11 @@ def detail_rows(report: dict, key: str) -> list[tuple[str,str]]:
     return [("Inventory",val(obj))]
 
 
-def export_report(report: dict, path: Path) -> None:
+def export_report(report: dict, path: Path, *, redact: bool = False) -> None:
+    """Export the full snapshot or only its controlled privacy projection."""
+    if redact:
+        export_summary(share_summary(report), path)
+        return
     if path.suffix.lower() == ".json":
         path.write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
         return
@@ -324,13 +328,11 @@ def ui(demo: bool) -> None:
             return
         path=filedialog.asksaveasfilename(title="Save privacy summary" if minimized else "Save full local report",defaultextension=".html",
                                          filetypes=[("HTML report","*.html"),("JSON data","*.json")],
-                                         initialfile=("HTL-Share-Summary-" if minimized else "HTL-Report-")+datetime.now().strftime("%Y%m%d-%H%M")+".html")
+                                         initialfile=("HTL-Share-Summary.html" if minimized else
+                                                      "HTL-Report-"+datetime.now().strftime("%Y%m%d-%H%M")+".html"))
         if path:
             try:
-                if minimized:
-                    export_summary(share_summary(state["report"]),Path(path))
-                else:
-                    export_report(state["report"],Path(path))
+                export_report(state["report"],Path(path),redact=minimized)
                 status.config(text="Privacy summary saved (not a full baseline)." if minimized else "Full report saved locally.")
             except (OSError,ValueError) as e:
                 messagebox.showerror("Unable to save",str(e))
@@ -370,7 +372,7 @@ def ui(demo: bool) -> None:
             return
         path=filedialog.asksaveasfilename(title="Save baseline comparison",defaultextension=".html",
                                          filetypes=[("HTML report","*.html"),("JSON data","*.json")],
-                                         initialfile="HTL-Comparison-"+datetime.now().strftime("%Y%m%d-%H%M")+".html")
+                                         initialfile="HTL-Comparison.html")
         if not path:
             return
         try:
@@ -494,11 +496,15 @@ def main(argv=None) -> int:
     p.add_argument("--scan",action="store_true",help="Run headless and print JSON unless --output is set.")
     p.add_argument("--output",type=Path,help="Local .html or .json report (headless).")
     p.add_argument("--redact",action="store_true",help="Export the privacy-minimized summary instead of a full raw report; use with --scan or --output.")
+    p.add_argument("--redact-from", type=Path, metavar="BASELINE",
+                   help="Redact an existing full JSON baseline without collecting endpoint data.")
     p.add_argument("--compare",nargs=2,type=Path,metavar=("PREVIOUS","CURRENT"),
                    help="Compare two full local JSON baselines without collecting endpoint data.")
     args=p.parse_args(argv)
-    if args.compare and (args.demo or args.scan or args.redact):
-        p.error("--compare is a separate mode; do not combine it with --demo, --scan or --redact.")
+    if args.compare and (args.demo or args.scan or args.redact or args.redact_from):
+        p.error("--compare is a separate mode; do not combine it with --demo, --scan, --redact or --redact-from.")
+    if args.redact_from and (args.demo or args.scan or args.redact):
+        p.error("--redact-from is a separate mode; do not combine it with --demo, --scan or --redact.")
     if args.redact and not (args.scan or args.output):
         p.error("--redact requires --scan or --output.")
     try:
@@ -511,13 +517,24 @@ def main(argv=None) -> int:
             if args.output:
                 export_summary(comparison,args.output); print("Comparison saved:",args.output)
             else:
-                print(json.dumps(comparison,indent=2,ensure_ascii=False))
+                print(render_summary_json(comparison), end="")
+        elif args.redact_from:
+            source = args.redact_from
+            if args.output and (args.output.resolve() == source.resolve()
+                                or (args.output.exists() and source.exists() and args.output.samefile(source))):
+                raise ValueError("Privacy output must not overwrite the input baseline.")
+            report = read_baseline(source)
+            if args.output:
+                export_report(report, args.output, redact=True)
+                print("Privacy summary saved:", args.output)
+            else:
+                print(render_summary_json(share_summary(report)), end="")
         elif args.scan or args.output:
             report=collect(args.demo)
-            if args.redact:
-                report=share_summary(report)
             if args.output:
-                (export_summary if args.redact else export_report)(report,args.output); print("Report saved:",args.output)
+                export_report(report,args.output,redact=args.redact); print("Report saved:",args.output)
+            elif args.redact:
+                print(render_summary_json(share_summary(report)), end="")
             else:
                 print(json.dumps(report,indent=2,ensure_ascii=False))
         else:
