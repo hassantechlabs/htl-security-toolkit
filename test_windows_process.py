@@ -22,6 +22,23 @@ class WindowsProcessTests(unittest.TestCase):
         with patch.object(htl, "system_powershell", side_effect=AssertionError("live resolver called")):
             self.assertEqual(htl.collect(True)["mode"], "demo")
 
+    def test_runtime_check_uses_fixed_synthetic_value(self):
+        with patch.object(htl.platform, "system", return_value="Windows"), \
+             patch.object(htl, "system_powershell", return_value="system-powershell.exe"), \
+             patch.object(htl, "run_powershell", return_value=subprocess.CompletedProcess([], 0, '{"data":"HTL-runtime-ok"}', "")) as run, \
+             patch.object(htl, "collect", side_effect=AssertionError("live collection called")):
+            htl.check_windows_runtime()
+            self.assertEqual(run.call_args.args[0][0], "system-powershell.exe")
+            self.assertIn("HTL-runtime-ok", run.call_args.args[0][-1])
+            self.assertEqual(run.call_args.kwargs["timeout"], 15)
+
+    def test_runtime_check_rejects_wrong_value(self):
+        with patch.object(htl.platform, "system", return_value="Windows"), \
+             patch.object(htl, "system_powershell", return_value="system-powershell.exe"), \
+             patch.object(htl, "run_powershell", return_value=subprocess.CompletedProcess([], 0, '{"data":"wrong"}', "")):
+            with self.assertRaises(RuntimeError):
+                htl.check_windows_runtime()
+
     def test_non_frozen_uses_normal_subprocess(self):
         with patch.object(wp.sys, "frozen", False, create=True), patch.object(wp.subprocess, "run") as run:
             wp.run_powershell(["powershell.exe"])

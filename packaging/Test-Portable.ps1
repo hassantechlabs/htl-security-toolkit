@@ -44,6 +44,7 @@ try {
         $validator = Join-Path $relocated "HTL-Validate-Reports.exe"
         $v = @(Invoke-Checked $cli @("--version")) -join " "
         if ($v -notmatch "1\.1\.1") { throw "Unexpected baseline version: $v" }
+        Invoke-Checked $cli @("--check-runtime")
         Invoke-Checked $cli @("--demo","--scan","--output","demo-one.json")
         Invoke-Checked $cli @("--demo","--scan","--output","demo-two.json")
         Invoke-Checked $cli @("--demo","--scan","--output","demo.html")

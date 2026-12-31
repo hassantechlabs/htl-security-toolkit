@@ -90,6 +90,17 @@ def parse_powershell_json(raw: str) -> Any:
     return envelope["data"]
 
 
+def check_windows_runtime() -> None:
+    """Exercise the real Windows launch boundary using a fixed synthetic value only."""
+    if platform.system() != "Windows":
+        raise RuntimeError("Windows runtime check requires Windows.")
+    ps = system_powershell()
+    command = "[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); [pscustomobject]@{data='HTL-runtime-ok'} | ConvertTo-Json -Compress"
+    result = run_powershell([ps, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command], timeout=15)
+    if result.returncode or parse_powershell_json(result.stdout) != "HTL-runtime-ok":
+        raise RuntimeError("Windows runtime check did not return the expected synthetic response.")
+
+
 def read_section(executable: str, name: str) -> dict:
     title, script = SECTIONS[name]
     wrapper = (
@@ -489,6 +500,7 @@ def main(argv=None) -> int:
     p=argparse.ArgumentParser(description="HTL Security Toolkit v"+VERSION)
     p.add_argument("--version", action="version", version="HTL Security Toolkit v"+VERSION)
     p.add_argument("--demo",action="store_true",help="Use clearly labeled synthetic sample data.")
+    p.add_argument("--check-runtime",action="store_true",help="Test Windows PowerShell launch with a fixed synthetic value; no baseline collection.")
     p.add_argument("--scan",action="store_true",help="Run headless and print JSON unless --output is set.")
     p.add_argument("--output",type=Path,help="Local .html or .json report (headless).")
     p.add_argument("--redact",action="store_true",help="Export the privacy-minimized summary instead of a full raw report; use with --scan or --output.")
@@ -497,6 +509,8 @@ def main(argv=None) -> int:
     p.add_argument("--compare",nargs=2,type=Path,metavar=("PREVIOUS","CURRENT"),
                    help="Compare two full local JSON baselines without collecting endpoint data.")
     args=p.parse_args(argv)
+    if args.check_runtime and (args.demo or args.scan or args.output or args.redact or args.redact_from or args.compare):
+        p.error("--check-runtime is a separate mode; do not combine it with report or demo options.")
     if args.compare and (args.demo or args.scan or args.redact or args.redact_from):
         p.error("--compare is a separate mode; do not combine it with --demo, --scan, --redact or --redact-from.")
     if args.redact_from and (args.demo or args.scan or args.redact):
@@ -504,7 +518,10 @@ def main(argv=None) -> int:
     if args.redact and not (args.scan or args.output):
         p.error("--redact requires --scan or --output.")
     try:
-        if args.compare:
+        if args.check_runtime:
+            check_windows_runtime()
+            print("PASS: Windows PowerShell runtime (synthetic, no endpoint scan).")
+        elif args.compare:
             if args.output and any(args.output.resolve()==path.resolve()
                                    or (args.output.exists() and path.exists() and args.output.samefile(path))
                                    for path in args.compare):
