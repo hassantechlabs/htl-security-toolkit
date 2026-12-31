@@ -30,12 +30,18 @@ function Assert-Rejected {
     $p = Start-Process -FilePath $Program -ArgumentList $ArgList -Wait -PassThru -NoNewWindow
     if ($p.ExitCode -eq 0) { throw "Expected a rejected request." }
 }
-$tmp = Join-Path ([IO.Path]::GetTempPath()) ("HTL-demo-check-" + [Guid]::NewGuid().ToString("N"))
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ("HTL demo check " + [Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
     # Work in a new empty directory, never scan a runner or real endpoint.
     Push-Location $tmp
     try {
+        # Copy the verified binaries to a path containing spaces to test relocation.
+        $relocated = Join-Path $tmp "Portable apps"
+        New-Item -ItemType Directory -Path $relocated | Out-Null
+        Copy-Item -LiteralPath $expected -Destination $relocated
+        $cli = Join-Path $relocated "HTL-Security-Toolkit-CLI.exe"
+        $validator = Join-Path $relocated "HTL-Validate-Reports.exe"
         $v = @(Invoke-Checked $cli @("--version")) -join " "
         if ($v -notmatch "1\.1\.1") { throw "Unexpected baseline version: $v" }
         Invoke-Checked $cli @("--demo","--scan","--output","demo-one.json")

@@ -1,6 +1,6 @@
 # HTL Security Toolkit portable Windows packaging prototype
 
-This is a development-only v1.2 packaging experiment based on the unchanged v1.1.1 application. The built app still correctly reports v1.1.1. No new public release, installation, elevation, or collector behavior is introduced.
+This is a development-only v1.2 packaging experiment based on the v1.1.1 application with a development-only Windows launcher compatibility change. The built app still correctly reports v1.1.1. No new public release, installation, elevation, or collector behavior is introduced.
 
 ## Build on a trusted Windows x64 workstation
 
@@ -22,9 +22,9 @@ Standalone executables embed Python and may extract temporary runtime files at s
 
 ## Release gates
 
-1. Automated Windows x64 build, source unit tests, synthetic CLI/validator and checksum acceptance.
+1. Automated Windows x64 build, source unit tests, synthetic CLI/validator and checksum acceptance, including relocation to a directory with spaces.
 2. Independently verify on ORION and ALPHA or disposable authorized test VMs, ideally one without Python installed. Launch GUI in demo, test all seven tabs, search/Clear, synthetic comparison, privacy default, full-export confirmation, both HTML/JSON export types, offline CLI stdout and validation. Close and repeat from paths with spaces. Keep all outputs private.
-3. Confirm real local collectors work without elevation or extra console windows on an authorized test workstation. Compare same-snapshot reports with v1.1.1; no real baseline in CI or public artifacts. Investigate bundled DLL search behavior with PowerShell if collectors differ.
+3. Confirm real local collectors work without elevation or extra console windows on an authorized test workstation. Compare same-snapshot reports with v1.1.1; no real baseline in CI or public artifacts. The portable build now resolves Windows PowerShell from the OS system directory and temporarily resets PyInstaller's DLL search path while starting external collectors; synthetic tests cover restoration, failure, timeout, and PATH cleanup. See https://pyinstaller.org/en/stable/common-issues-and-pitfalls.html#launching-external-programs-from-the-frozen-application. Live and GUI acceptance are still required.
 4. Confirm no unintended outbound connections or setting changes. Verify artifact checksums, dependencies, bundled license notices, and distribution/AV review; choose signing strategy. The dependency freeze is a record, not a fully reproducible lock.
 5. Only after acceptance and Hassan's approval, update application version, release notes and distribution assets. Keep the source release alongside the EXE distribution. Do not change or replace v1.1.1.
 

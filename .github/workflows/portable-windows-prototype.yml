@@ -5,6 +5,7 @@ on:
       - prototype/v1.2-portable-windows
     paths:
       - 'packaging/**'
+      - '*.py'
       - '.github/workflows/portable-windows-prototype.yml'
 permissions:
   contents: read

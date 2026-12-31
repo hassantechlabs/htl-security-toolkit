@@ -11,12 +11,12 @@ import html
 import json
 from pathlib import Path
 import platform
-import shutil
 import subprocess
 import sys
 from typing import Any
 
 from report_tools import compare_baselines, export_summary, read_baseline, render_summary_json, share_summary
+from windows_process import system_powershell, run_powershell
 
 VERSION = "1.1.1"
 SECTIONS = {
@@ -100,11 +100,9 @@ def read_section(executable: str, name: str) -> dict:
         + "[pscustomobject]@{data=$data} | ConvertTo-Json -Depth 8 -Compress"
     )
     try:
-        proc = subprocess.run(
+        proc = run_powershell(
             [executable, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", wrapper],
-            capture_output=True, encoding="utf-8", errors="replace", timeout=35,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            check=False,
+            timeout=35,
         )
         if proc.returncode:
             return {"title":title,"status":"unavailable","detail":"Windows query did not complete; access, feature availability, or policy may be responsible."}
@@ -129,9 +127,7 @@ def collect(demo: bool = False) -> dict:
     elif platform.system() != "Windows":
         raise RuntimeError("Live collection requires Windows. Use --demo to explore synthetic data.")
     else:
-        ps = shutil.which("powershell.exe")
-        if not ps:
-            raise RuntimeError("Windows PowerShell was not found.")
+        ps = system_powershell()
         with ThreadPoolExecutor(max_workers=4) as pool:
             futures = {pool.submit(read_section,ps,name):name for name in SECTIONS}
             for future in as_completed(futures):

@@ -13,7 +13,7 @@ if (-not $OutputDirectory) {
 }
 $out = [IO.Path]::GetFullPath($OutputDirectory)
 if (Test-Path -LiteralPath $out) { throw "Output directory already exists; choose a new path." }
-foreach ($f in @("htl_security_toolkit.py","report_tools.py","validate_reports.py","LICENSE")) {
+foreach ($f in @("htl_security_toolkit.py","report_tools.py","windows_process.py","validate_reports.py","LICENSE")) {
     if (-not (Test-Path -LiteralPath (Join-Path $repo $f) -PathType Leaf)) { throw "Missing source file: $f" }
 }
 
