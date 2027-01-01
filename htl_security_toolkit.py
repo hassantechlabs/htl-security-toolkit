@@ -9,6 +9,7 @@ from copy import deepcopy
 from datetime import datetime
 import html
 import json
+import os
 from pathlib import Path
 import platform
 import subprocess
@@ -283,6 +284,29 @@ strong{{color:#7cd8f4}} .notice{{border-left:4px solid #65c8e8;padding:10px 15px
 <h2>Baseline review</h2><table>{review}</table>{''.join(blocks)}</html>""",encoding="utf-8")
 
 
+def comparison_baseline_directory() -> Path:
+    """Suggest a local location rather than Documents or the app directory."""
+    local = os.environ.get("LOCALAPPDATA")
+    base = Path(local) if local and Path(local).is_absolute() else Path.home() / "AppData" / "Local"
+    return base / "HassanTechLabs" / "SecurityToolkit" / "Baselines"
+
+
+def save_comparison_baseline(report: dict, target: Path, earlier: Path | None = None) -> None:
+    """Write a full JSON snapshot after the caller obtains explicit consent."""
+    if target.suffix.lower() != ".json":
+        raise ValueError("Choose a .json file for the full comparison baseline.")
+    if earlier and (target.resolve() == earlier.resolve() or
+                    (target.exists() and earlier.exists() and target.samefile(earlier))):
+        raise ValueError("A new baseline must not overwrite the earlier comparison input. Choose a new filename.")
+    share_summary(report)  # validate the raw baseline before writing
+    # Ensure that the new file fits the same reader limit used for comparison.
+    from report_tools import MAX_REPORT_BYTES
+    raw = (json.dumps(report, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    if len(raw) > MAX_REPORT_BYTES:
+        raise ValueError("Full baseline exceeds the 8 MiB comparison limit.")
+    target.write_bytes(raw)
+
+
 def ui(demo: bool) -> None:
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox
@@ -319,7 +343,7 @@ def ui(demo: bool) -> None:
         if state["running"]:
             return
         state["running"]=True
-        scan.config(state="disabled"); save.config(state="disabled"); compare_button.config(state="disabled"); comparison_save.config(state="disabled"); status.config(text="Collecting local diagnostics..." if not demo else "Loading synthetic demo...")
+        scan.config(state="disabled"); save.config(state="disabled"); compare_button.config(state="disabled"); baseline_save.config(state="disabled"); comparison_save.config(state="disabled"); status.config(text="Collecting local diagnostics..." if not demo else "Loading synthetic demo...")
         def worker():
             try: events.put(("ok",collect(demo)))
             except Exception as e: events.put(("error",str(e)))
@@ -353,11 +377,38 @@ def ui(demo: bool) -> None:
     tk.Checkbutton(options,text="Privacy-minimized export (default)",variable=private_export,
                    bg=BG,fg=TEXT,activebackground=BG,activeforeground=TEXT,
                    selectcolor=PANEL,font=("Segoe UI",10),anchor="w").pack(side="left")
+    def save_baseline():
+        if state["report"] is None or state["running"]:
+            return
+        if not messagebox.askyesno(
+            "Save full comparison baseline",
+            "This saves a FULL JSON baseline, including raw device and network details. "
+            "Keep this file private and compare only on the same authorized workstation. "
+            "Your privacy-minimized export preference will stay unchanged. Continue?"
+        ):
+            return
+        try:
+            folder = comparison_baseline_directory()
+            folder.mkdir(parents=True, exist_ok=True)
+            path = filedialog.asksaveasfilename(
+                title="Save full JSON comparison baseline",
+                initialdir=str(folder),
+                initialfile="HTL-Full-Baseline-"+datetime.now().strftime("%Y%m%d-%H%M%S")+".json",
+                defaultextension=".json",
+                filetypes=[("Full JSON baseline", "*.json")])
+            if not path:
+                return
+            save_comparison_baseline(state["report"], Path(path), state["comparison_input"])
+            status.config(text="Full comparison baseline saved. Keep private; select it using Compare earlier JSON after your next scan.")
+        except (OSError, ValueError) as e:
+            messagebox.showerror("Unable to save full baseline", str(e))
     def compare_saved():
         if state["report"] is None or state["running"]:
             return
+        folder = comparison_baseline_directory()
         path=filedialog.askopenfilename(title="Select an earlier full JSON baseline from this workstation",
-                                         filetypes=[("Full JSON baseline","*.json")])
+                                         filetypes=[("Full JSON baseline","*.json")],
+                                         **({"initialdir": str(folder)} if folder.is_dir() else {}))
         if not path:
             return
         try:
@@ -395,6 +446,9 @@ def ui(demo: bool) -> None:
     compare_button=button(options,"Compare earlier JSON",compare_saved)
     compare_button.pack(side="right")
     compare_button.config(state="disabled")
+    baseline_save=button(options,"Save comparison baseline",save_baseline)
+    baseline_save.pack(side="right",padx=(0,9))
+    baseline_save.config(state="disabled")
     metrics=tk.Frame(shell,bg=BG); metrics.pack(fill="x",pady=(0,18))
     counters={}
     for i,(key,title,color) in enumerate((("sections","Data sections",ACCENT),("OK","OK","#6dd6a2"),("Review","Review","#ffca73"),("Unknown","Unknown","#b7c3d6"))):
@@ -478,7 +532,7 @@ def ui(demo: bool) -> None:
                 if len(keys)>1: trees[group].insert("","end",values=(SECTIONS[key][0],""))
                 for row in detail_rows(report,key): trees[group].insert("","end",values=row)
         status.config(text=("DEMO • Synthetic sample, not a real scan" if demo else "Completed • "+report["timestamp"]))
-        save.config(state="normal"); compare_button.config(state="normal")
+        save.config(state="normal"); compare_button.config(state="normal"); baseline_save.config(state="normal")
     def poll():
         try:
             result,payload=events.get_nowait()
@@ -489,7 +543,7 @@ def ui(demo: bool) -> None:
             if result=="ok": show(payload)
             else:
                 if state["report"] is not None:
-                    compare_button.config(state="normal"); save.config(state="normal")
+                    compare_button.config(state="normal"); save.config(state="normal"); baseline_save.config(state="normal")
                     if state["comparison"] is not None: comparison_save.config(state="normal")
                 status.config(text="Collection unavailable. Previous snapshot retained." if state["report"] else "Collection unavailable."); messagebox.showerror("Collection unavailable",payload)
         root.after(100,poll)

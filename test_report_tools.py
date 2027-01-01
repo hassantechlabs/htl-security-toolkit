@@ -102,6 +102,58 @@ class ReportToolsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             share_summary(bad)
 
+    def test_wrong_comparison_file_types_explain_recovery(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "input.json"
+            for data, label in ((share_summary(self.report), "privacy summary"),
+                                (compare_baselines(self.report, self.report), "comparison report")):
+                with self.subTest(label=label):
+                    export_summary(data, path)
+                    before = path.read_bytes()
+                    with self.assertRaisesRegex(ValueError, label + ".*Save comparison baseline"):
+                        read_baseline(path)
+                    self.assertEqual(path.read_bytes(), before)
+            path.write_text("<html>example</html>", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, r"full \.json baseline"):
+                read_baseline(path)
+            invalid = copy.deepcopy(self.report)
+            invalid["version"] = "PRIVATE_UNSUPPORTED"
+            path.write_text(json.dumps(invalid), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "supported full JSON baseline") as failure:
+                read_baseline(path)
+            self.assertNotIn("PRIVATE_UNSUPPORTED", str(failure.exception))
+
+    def test_dedicated_full_baseline_is_valid_and_comparable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "full.json"
+            htl.save_comparison_baseline(self.report, target)
+            loaded = read_baseline(target)
+            self.assertEqual(loaded, self.report)
+            self.assertEqual(validate_json(loaded)["collected"], 8)
+            self.assertTrue(all(row["change"] == "Unchanged"
+                                for row in compare_baselines(loaded, self.report)["items"]))
+            before = target.read_bytes()
+            with self.assertRaisesRegex(ValueError, "must not overwrite"):
+                htl.save_comparison_baseline(self.report, target, target)
+            self.assertEqual(target.read_bytes(), before)
+            wrong = target.with_suffix(".html")
+            with self.assertRaisesRegex(ValueError, "Choose a .json"):
+                htl.save_comparison_baseline(self.report, wrong)
+            self.assertFalse(wrong.exists())
+
+    def test_comparison_baseline_location_and_size_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            d = Path(directory)
+            with patch.dict("os.environ", {"LOCALAPPDATA": str(d)}):
+                suggested = htl.comparison_baseline_directory()
+                self.assertEqual(suggested, d / "HassanTechLabs" / "SecurityToolkit" / "Baselines")
+                self.assertFalse(suggested.exists(), "Location lookup must not create a directory")
+            with patch("report_tools.MAX_REPORT_BYTES", 10):
+                target = d / "oversized.json"
+                with self.assertRaisesRegex(ValueError, "comparison limit"):
+                    htl.save_comparison_baseline(self.report, target)
+                self.assertFalse(target.exists())
+
     def test_cli_redact_and_compare_do_not_overwrite_inputs_or_collect(self):
         with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             d=Path(directory)

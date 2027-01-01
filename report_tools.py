@@ -44,15 +44,29 @@ def read_baseline(path: Path) -> dict:
             raise ValueError("Report exceeds the 8 MiB comparison limit.")
         report = json.loads(raw.decode("utf-8-sig"))
     except (OSError, UnicodeError, RecursionError, json.JSONDecodeError) as exc:
-        raise ValueError("Unable to read a valid local JSON baseline.") from exc
+        raise ValueError("Unable to read a valid local JSON baseline. Select an accessible full .json baseline, not an HTML report.") from exc
     _validated_sections(report)
     return report
 
 
 def _validated_sections(report: Any) -> dict:
+    # Both minimized export types are deliberately missing raw inventory.
+    # Recognize their fixed type markers without echoing untrusted report text.
+    if isinstance(report, dict):
+        kind = report.get("report_type")
+        if kind == "htl-privacy-summary":
+            raise ValueError("This file is a privacy summary, not a full baseline. "
+                             "Use Save comparison baseline in the toolkit, then select that full JSON file. "
+                             "Keep full baselines private.")
+        if kind == "htl-baseline-comparison":
+            raise ValueError("This file is a comparison report, not a full baseline. "
+                             "Use Save comparison baseline in the toolkit, then select that full JSON file. "
+                             "Keep full baselines private.")
     if (not isinstance(report, dict) or not isinstance(report.get("version"), str)
             or report["version"] not in REPORT_VERSIONS):
-        raise ValueError("Expected a raw HTL v1.0, v1.1-dev, v1.1, or v1.1.1 baseline.")
+        raise ValueError("Expected a raw HTL v1.0, v1.1-dev, v1.1, or v1.1.1 baseline. "
+                         "Select a supported full JSON baseline created with Save comparison baseline "
+                         "or Export full report (JSON).")
     if report.get("mode") not in ("demo", "local"):
         raise ValueError("Invalid baseline mode.")
     sections = report.get("sections")
@@ -149,7 +163,7 @@ def compare_baselines(previous: dict, current: dict) -> dict:
     """Compare controlled checks and collector availability, without raw values."""
     old, new = share_summary(previous), share_summary(current)
     if old["source_mode"] != new["source_mode"]:
-        raise ValueError("Demo and local baselines cannot be compared.")
+        raise ValueError("Demo and local baselines cannot be compared. Select an earlier full baseline from the same mode and authorized workstation.")
     rows = []
     for group in ("checks", "section_availability"):
         for label, before in old[group].items():

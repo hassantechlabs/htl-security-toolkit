@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (v1.2 portable prototype)
+
+- Add a dedicated full JSON comparison-baseline save action with explicit privacy confirmation, a suggested local reports directory, JSON-only output and protection against overwriting the selected earlier baseline.
+- Explain how to recover from selecting privacy-summary or comparison-report JSON, unsupported raw formats, unreadable JSON or mismatched demo/local modes.
+- Preserve privacy-minimized sharing as the default, full-report compatibility, and existing comparison schema. Add synthetic regression and GUI acceptance coverage.
+
 ## 1.1.1
 
 - Centralize GUI and CLI privacy exports in `export_report(..., redact=True)` and reject malformed privacy payloads before writing either format.
