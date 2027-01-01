@@ -1,10 +1,10 @@
-# HTL Security Toolkit v1.2 portable Windows release candidate
+# HTL Security Toolkit v1.2 RC2 portable Windows release candidate
 
 This builds the versioned v1.2 portable release candidate for evaluation. The GUI and CLI report v1.2, while preserving v1.0 through v1.1.1 report compatibility and privacy schema 1. No public release, installation, elevation, or new collector behavior is introduced.
 
 ## Build on a trusted Windows x64 workstation
 
-Use 64-bit Python 3.12 with Tkinter on the build machine. A network connection to PyPI is needed to install the pinned PyInstaller 6.18.0 build tool and its dependencies in a temporary venv. The intended user does not need a separate Python installation. From the repository root:
+Use standard (not free-threaded) 64-bit Python 3.14.11 with Tkinter on the build machine. A network connection to PyPI is needed to install the pinned PyInstaller 6.22.3 build tool and its dependencies in a temporary venv. The intended user does not need a separate Python installation. From the repository root:
 
     .\packaging\Build-Portable.ps1 -Python python -OutputDirectory .\portable-prototype
     .\packaging\Test-Portable.ps1 -BuildDirectory .\portable-prototype
@@ -16,7 +16,7 @@ Choose a new destination directory; the build will not overwrite an existing one
 - HTL-Security-Toolkit.exe: windowed GUI; double-click to open. Launch with --demo for synthetic data.
 - HTL-Security-Toolkit-CLI.exe: console application with original options and machine-readable stdout.
 - HTL-Validate-Reports.exe: console report validator.
-- SHA256SUMS.txt, build-dependencies.txt, LICENSE, PORTABLE-RELEASE-CANDIDATE.md, V1.2-RELEASE-NOTES.md, V1.2-ACCEPTANCE-PLAN.md.
+- SHA256SUMS.txt, build-dependencies.txt, build-runtime.json, bundled-inventory.json, LICENSE, THIRD-PARTY-NOTICES.md, third-party-licenses/, PORTABLE-RELEASE-CANDIDATE.md, V1.2-RELEASE-NOTES.md, V1.2-ACCEPTANCE-PLAN.md. Original notices and exact archive inventories are collected at build time; redistribution reconciliation remains a release gate.
 
 Standalone executables embed Python and may extract temporary runtime files at startup. Windows PowerShell is still required for real endpoint collectors. No admin privileges are required. Do not run on unauthorized equipment. Do not bypass SmartScreen, endpoint protection or employer policy. Executables are not signed, and checksums verify integrity, not publisher trust.
 

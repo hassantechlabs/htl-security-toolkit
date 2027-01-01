@@ -1,4 +1,4 @@
-name: Portable Windows v1.2 release candidate
+name: Portable Windows v1.2 RC2
 on:
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.14.11'
           architecture: 'x64'
       - name: Source unit tests
         run: python -m unittest discover -v
@@ -30,11 +30,15 @@ jobs:
       - name: Upload development artifacts only
         uses: actions/upload-artifact@v4
         with:
-          name: HTL-Portable-Windows-x64-v1.2-RC
+          name: HTL-Portable-Windows-x64-v1.2-RC2
           path: |
             portable-prototype/*.exe
             portable-prototype/SHA256SUMS.txt
             portable-prototype/build-dependencies.txt
+            portable-prototype/build-runtime.json
+            portable-prototype/bundled-inventory.json
+            portable-prototype/THIRD-PARTY-NOTICES.md
+            portable-prototype/third-party-licenses/**
             portable-prototype/LICENSE
             portable-prototype/PORTABLE-RELEASE-CANDIDATE.md
             portable-prototype/V1.2-RELEASE-NOTES.md

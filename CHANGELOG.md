@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.2 (release candidate, not published)
+## 1.2 (RC2, not published)
+
+- RC2 updates the embedded Windows Python runtime to 3.14.11 and the pinned PyInstaller build tool to 6.22.3. Capture installed license notices, actual embedded archive inventories and observed runtime versions; redistribution review and renewed acceptance remain required.
 
 - Add a dedicated full JSON comparison-baseline save action with explicit privacy confirmation, a suggested local reports directory, JSON-only output and protection against overwriting the selected earlier baseline.
 - Explain how to recover from selecting privacy-summary or comparison-report JSON, unsupported raw formats, unreadable JSON or mismatched demo/local modes.
