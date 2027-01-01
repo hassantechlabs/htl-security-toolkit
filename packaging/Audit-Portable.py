@@ -1,4 +1,4 @@
-"""Create RC2's runtime provenance, installed notices and embedded archive inventory.
+"""Create RC3's runtime provenance, installed notices and embedded archive inventory.
 
 Run only inside the trusted Windows build venv after creating the three EXEs.
 No endpoint collectors, network calls, or local endpoint report inputs.
@@ -142,7 +142,7 @@ def main() -> None:
         "executables": inventories,
     })
     write_json(out / "build-runtime.json", {
-        "candidate": "1.2-RC2",
+        "candidate": "1.2-RC3",
         "python": sys.version,
         "architecture": "x64",
         "free_threaded": bool(sysconfig.get_config_var("Py_GIL_DISABLED")),
@@ -157,7 +157,7 @@ def main() -> None:
         "notices": notices,
         "notes": "Built from the recorded installed components. Build tool distributions are not necessarily embedded. Check archive inventory and upstream licenses before public distribution.",
     })
-    print(f"PASS: RC2 embedded archive inventory and {len(notices)} copied notices.")
+    print(f"PASS: RC3 embedded archive inventory and {len(notices)} copied notices.")
 
 
 if __name__ == "__main__":

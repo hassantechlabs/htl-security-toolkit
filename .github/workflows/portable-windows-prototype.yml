@@ -1,8 +1,8 @@
-name: Portable Windows v1.2 RC2
+name: Portable Windows v1.2 RC3
 on:
   push:
     branches:
-      - prototype/v1.2-portable-windows
+      - release/v1.2-rc3
     paths:
       - 'packaging/**'
       - '*.py'
@@ -30,13 +30,18 @@ jobs:
       - name: Upload development artifacts only
         uses: actions/upload-artifact@v4
         with:
-          name: HTL-Portable-Windows-x64-v1.2-RC2
+          name: HTL-Portable-Windows-x64-v1.2-RC3
           path: |
             portable-prototype/*.exe
             portable-prototype/SHA256SUMS.txt
             portable-prototype/build-dependencies.txt
             portable-prototype/build-runtime.json
             portable-prototype/bundled-inventory.json
+            portable-prototype/SBOM-unsigned.cdx.json
+            portable-prototype/build-sbom.cdx.json
+            portable-prototype/START-HERE.md
+            portable-prototype/Test-Portable.ps1
+            portable-prototype/Finalize-Signed-SBOM.ps1
             portable-prototype/THIRD-PARTY-NOTICES.md
             portable-prototype/third-party-licenses/**
             portable-prototype/LICENSE

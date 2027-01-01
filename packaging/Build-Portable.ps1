@@ -1,4 +1,4 @@
-# Windows x64 portable v1.2 RC2 packaging. Run from a trusted source checkout.
+# Windows x64 portable v1.2 RC3 packaging. Run from a trusted source checkout.
 [CmdletBinding()]
 param(
     [string]$Python = "python",
@@ -22,7 +22,7 @@ function Invoke-Checked {
     & $Program @ArgList
     if ($LASTEXITCODE -ne 0) { throw "Native command failed (exit $LASTEXITCODE): $Program" }
 }
-Invoke-Checked $Python @("-c","import sys,struct,sysconfig; assert sys.version_info[:3] == (3,14,11) and struct.calcsize('P') == 8 and not sysconfig.get_config_var('Py_GIL_DISABLED'), 'Use standard non-free-threaded x64 Python 3.14.11 for RC2'; print(sys.version)")
+Invoke-Checked $Python @("-c","import sys,struct,sysconfig; assert sys.version_info[:3] == (3,14,11) and struct.calcsize('P') == 8 and not sysconfig.get_config_var('Py_GIL_DISABLED'), 'Use standard non-free-threaded x64 Python 3.14.11 for RC3'; print(sys.version)")
 $work = Join-Path ([IO.Path]::GetTempPath()) ("HTL-portable-" + [Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $work,$out | Out-Null
 try {
@@ -36,6 +36,10 @@ try {
     Invoke-Checked $py ($common + @("--workpath",(Join-Path $work "cli"),"--console","--name","HTL-Security-Toolkit-CLI",(Join-Path $repo "htl_security_toolkit.py")))
     Invoke-Checked $py ($common + @("--workpath",(Join-Path $work "validator"),"--console","--name","HTL-Validate-Reports",(Join-Path $repo "validate_reports.py")))
     Invoke-Checked $py @((Join-Path $PSScriptRoot "Audit-Portable.py"),$out)
+    Invoke-Checked $py @((Join-Path $PSScriptRoot "Generate-SBOM.py"),$out)
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "START-HERE-RC3.md") -Destination (Join-Path $out "START-HERE.md")
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "Test-Portable.ps1") -Destination $out
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "Finalize-Signed-SBOM.ps1") -Destination $out
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "THIRD-PARTY-NOTICES.md") -Destination $out
     Copy-Item -LiteralPath (Join-Path $repo "LICENSE") -Destination $out
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "README.md") -Destination (Join-Path $out "PORTABLE-RELEASE-CANDIDATE.md")
@@ -47,7 +51,7 @@ try {
     if (@($checks).Count -ne 3) { throw "Expected exactly three executables." }
     $checks | ForEach-Object { "{0}  {1}" -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name } |
         Set-Content -LiteralPath (Join-Path $out "SHA256SUMS.txt") -Encoding ASCII
-    Write-Host "RC2 built: $out"
+    Write-Host "RC3 built: $out"
     Write-Host "Unsigned. Do not publish as a stable release. Run Test-Portable.ps1 next."
 }
 finally {
