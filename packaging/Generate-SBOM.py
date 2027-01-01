@@ -114,7 +114,7 @@ def generate(out: Path) -> None:
                                             properties=[prop("hash-scope", "unsigned whole file")]))
         deps = []
 
-        def library(key: str, name: str, version: str, evidence: str, license_name: str | None = None) -> None:
+        def library(key: str, name: str, version: str | None, evidence: str, license_name: str | None = None) -> None:
             libref = "runtime:" + key
             if libref not in named:
                 extra = {"properties": [prop("version-evidence", evidence)]}
@@ -133,7 +133,7 @@ def generate(out: Path) -> None:
                 "PyInstaller GPL exception; see original installed notices")
         if any(n.startswith("tcl") and n.endswith(".dll") for n in basenames):
             library("tcl", "Tcl", runtime["tcl"], "Tcl DLL present; interpreter patchlevel observed")
-        if any(n.startswith("tk") and n.endswith(".dll") for n in basenames):
+        if any(n.startswith(("tk", "tcl9tk")) and n.endswith(".dll") for n in basenames):
             library("tk", "Tk", runtime["tk"], "Tk DLL present; observed Tk API major/minor version, patch unverified")
         if any(n.startswith(("libssl", "libcrypto")) and n.endswith(".dll") for n in basenames):
             parts = runtime["openssl"].split()
@@ -142,6 +142,29 @@ def generate(out: Path) -> None:
         if any(n.startswith("sqlite3") and n.endswith(".dll") for n in basenames):
             library("sqlite", "SQLite", runtime["sqlite"],
                     "SQLite native library present; version observed in build interpreter")
+        # Name components only where archive evidence exists. The versions tied
+        # to source-deps below are source provenance, not independent binary
+        # version extraction; the exact native member hashes remain available.
+        if "libffi-8.dll" in basenames:
+            library("libffi", "libffi", "3.4.4", "libffi-8.dll present; CPython v3.14.11 PCbuild source-deps reference")
+        if "libtommath.dll" in basenames:
+            library("libtommath", "LibTomMath", None, "libtommath.dll present; Tcl source-deps notice supplied, exact version not established")
+        if "zlib1.dll" in basenames:
+            library("zlib-ng", "zlib compatibility library (zlib-ng)", "2.2.5", "zlib1.dll present; CPython source-deps specifies zlib-ng 2.2.5; Python reports " + runtime["zlib_runtime"])
+        if "pyexpat.pyd" in basenames:
+            library("expat", "Expat", runtime["expat"].removeprefix("expat_"), "pyexpat.pyd present; observed pyexpat.EXPAT_VERSION")
+        if "_bz2.pyd" in basenames:
+            library("bzip2", "bzip2", "1.0.8", "_bz2.pyd present; CPython v3.14.11 PCbuild source-deps reference")
+        if "_lzma.pyd" in basenames:
+            library("xz", "XZ Utils liblzma", "5.2.5", "_lzma.pyd present; CPython v3.14.11 PCbuild source-deps reference; not command-line XZ tools")
+        if "_decimal.pyd" in basenames:
+            library("mpdecimal", "mpdecimal", "4.0.0", "_decimal.pyd present; CPython v3.14.11 PCbuild source-deps reference")
+        if "_zstd.pyd" in basenames:
+            library("zstd", "Zstandard", "1.6.0", "_zstd.pyd present; CPython v3.14.11 PCbuild source-deps reference")
+        if any(n.startswith("vcruntime") and n.endswith(".dll") for n in basenames):
+            library("msvc", "Microsoft Visual C++ Runtime", None, "VCRUNTIME DLLs present; exact product version unverified; redistribution terms need review")
+        if "ucrtbase.dll" in basenames:
+            library("ucrt", "Microsoft Universal CRT", None, "ucrtbase.dll and API-set DLLs present; exact product version unverified; redistribution terms need review")
         relations.append({"ref": ref, "dependsOn": deps})
     bom["components"].extend(named.values())
     bom["dependencies"] = [{"ref": "htl-app", "dependsOn": refs}] + relations
