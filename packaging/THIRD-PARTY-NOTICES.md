@@ -4,6 +4,7 @@
 
 - `third-party-licenses/CPython/`: exact installed CPython license (including notices provided by its Windows distribution), and available installed Tcl/Tk notices. Python release: https://www.python.org/downloads/release/python-31411/
 - `third-party-licenses/build-distributions/`: original notice files from the installed PyInstaller wheel and other build wheels when supplied. PyInstaller bootloader exception: https://pyinstaller.org/en/stable/license.html. Build-only dependencies are not automatically runtime dependencies.
+- `third-party-licenses/upstream/`: original notices from the exact source dependencies named in CPython v3.14.11 PCbuild/get_externals.bat (including OpenSSL, Tcl/Tk, libtommath, libffi, zlib-ng, XZ, bzip2, mpdecimal, Zstandard) and CPython expat. The provenance manifest records upstream Git blob hashes and source URLs. These notices are included conservatively; not every component in a source dependency is necessarily shipped.
 - `third-party-licenses/embedded/`: notice files discovered in the three actual one-file archives, copied without rewriting.
 - `build-runtime.json`: observed versions and notice hashes from the build environment. `build-dependencies.txt` records the resolved build packages, not a reproducible lock.
 - `bundled-inventory.json`: exact embedded member names and SHA256 hashes, with Python archive module names. It is an inventory, not a complete legal or vulnerability SBOM. The outer executable hashes describe the *unsigned* candidate and must be regenerated after signing.

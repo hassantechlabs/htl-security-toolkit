@@ -32,9 +32,8 @@ def sha(data: bytes) -> str:
 
 def notice_name(name: str) -> bool:
     # Preserve original texts, not summaries or rewritten license terms.
-    components = name.replace("\\", "/").lower().split("/")
-    return any(part.startswith(("license", "licence", "copying", "notice"))
-               for part in components)
+    basename = name.replace("\\", "/").lower().split("/")[-1]
+    return basename.startswith(("license", "licence", "copying", "notice", "copyright", "authors")) and not basename.endswith((".py", ".pyc", ".pyo", ".pyd", ".dll", ".exe"))
 
 
 def write_json(path: Path, content: object) -> None:
@@ -74,19 +73,20 @@ def main() -> None:
     for dist in tool_distributions:
         name = dist.metadata["Name"]
         for entry in sorted(dist.files or [], key=str):
-            if not notice_name(str(entry)):
-                continue
-            # The wheel's relative path is part of its original notice provenance.
+            # Only license-named files or the formal dist-info/licenses directory.
             parts = Path(str(entry)).parts
+            formal_notice = any(part.lower().endswith(".dist-info")
+                                and i + 1 < len(parts) and parts[i + 1].lower() == "licenses"
+                                for i, part in enumerate(parts))
+            if not notice_name(str(entry)) and not formal_notice:
+                continue
             if Path(str(entry)).is_absolute() or ".." in parts:
                 continue
             src = Path(dist.locate_file(entry))
             if not src.is_file():
                 continue
             # Only copy license/notice files, not ordinary package code.
-            if not notice_name(src.name) and not any(
-                part.lower() == "licenses" for part in parts
-            ):
+            if src.suffix.lower() in (".py", ".pyc", ".pyo", ".pyd", ".dll", ".exe"):
                 continue
             copy_notice(src, root / "build-distributions" / name / Path(*parts),
                         notices, out, f"{name} {dist.version} installed wheel")
@@ -94,6 +94,20 @@ def main() -> None:
                 pyinstaller_notices += 1
     if not pyinstaller_notices:
         raise RuntimeError("PyInstaller installed license files not found.")
+
+    # Exact upstream notices from CPython's versioned PCbuild dependency references.
+    source_root = Path(__file__).resolve().parent / "upstream-notices"
+    provenance = json.loads((source_root / "UPSTREAM-SOURCES.json").read_text(encoding="utf-8"))
+    for item in provenance["files"]:
+        src = source_root / item["path"]
+        payload = src.read_bytes()
+        git_blob = hashlib.sha1(f"blob {len(payload)}\0".encode() + payload).hexdigest()
+        if git_blob != item["git_blob_sha"]:
+            raise RuntimeError(f"Upstream notice blob mismatch: {src.name}")
+        copy_notice(src, root / "upstream" / item["path"], notices, out, item["url"])
+    copy_notice(source_root / "UPSTREAM-SOURCES.json",
+                root / "upstream" / "UPSTREAM-SOURCES.json", notices, out,
+                "HTL provenance manifest for versioned CPython-source-deps notices")
 
     inventories = []
     for exe in EXPECTED:
