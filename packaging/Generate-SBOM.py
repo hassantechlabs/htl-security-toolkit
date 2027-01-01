@@ -43,7 +43,7 @@ def component(kind: str, ref: str, name: str, version: str | None = None, **extr
     return result
 
 
-def document(name: str, stage: str) -> dict:
+def document(name: str, stage: str, candidate: str) -> dict:
     return {
         "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
         "bomFormat": "CycloneDX",
@@ -55,7 +55,7 @@ def document(name: str, stage: str) -> dict:
             "component": component("application", "htl-app", name, "1.2",
                                    licenses=[{"license": {"id": "MIT"}}]),
             "properties": [
-                prop("candidate", "1.2-RC3"),
+                prop("candidate", candidate),
                 prop("artifact-stage", stage),
                 prop("inventory-scope", "Observed components; incomplete transitive/static relationships. See bundled-inventory.json and THIRD-PARTY-NOTICES.md."),
             ],
@@ -73,10 +73,11 @@ def write_json(path: Path, obj: dict) -> None:
 def generate(out: Path) -> None:
     runtime = json.loads((out / "build-runtime.json").read_text(encoding="utf-8"))
     inv = json.loads((out / "bundled-inventory.json").read_text(encoding="utf-8"))
-    if runtime["candidate"] != "1.2-RC3" or not runtime["python"].startswith("3.14.11 ") or runtime["free_threaded"]:
+    if runtime["candidate"] not in ("1.2-RC3", "1.2-RC4") or not runtime["python"].startswith("3.14.11 ") or runtime["free_threaded"]:
         raise RuntimeError("Unexpected runtime provenance.")
     if runtime["pyinstaller"] != "6.22.3":
         raise RuntimeError("Unexpected PyInstaller version.")
+    candidate = runtime["candidate"]
     items = {record["file"]: record for record in inv["executables"]}
     if set(items) != set(EXPECTED) or len(inv["executables"]) != len(EXPECTED):
         raise RuntimeError("Unexpected executable inventory.")
@@ -88,7 +89,7 @@ def generate(out: Path) -> None:
     if not runtime["notices"]:
         raise RuntimeError("No license notices supplied.")
 
-    bom = document("HTL Security Toolkit portable Windows x64", "unsigned")
+    bom = document("HTL Security Toolkit portable Windows x64", "unsigned", candidate)
     refs = []
     named = {}
     relations = []
@@ -162,7 +163,21 @@ def generate(out: Path) -> None:
         if "_zstd.pyd" in basenames:
             library("zstd", "Zstandard", "1.6.0", "_zstd.pyd present; CPython v3.14.11 PCbuild source-deps reference")
         if any(n.startswith("vcruntime") and n.endswith(".dll") for n in basenames):
-            library("msvc", "Microsoft Visual C++ Runtime", None, "VCRUNTIME DLLs present; exact product version unverified; redistribution terms need review")
+            if candidate == "1.2-RC4":
+                approved = runtime["microsoft_runtime"]["files"]
+                if set(approved) != {"vcruntime140.dll", "vcruntime140_1.dll"}:
+                    raise RuntimeError("Unexpected Microsoft runtime provenance")
+                actual = {m["name"].lower().replace("\\", "/").rsplit("/", 1)[-1]: m["sha256"]
+                          for m in record["members"] if m["name"].lower().replace("\\", "/").rsplit("/", 1)[-1] in approved}
+                if actual != {name: info["sha256"] for name, info in approved.items()}:
+                    raise RuntimeError("Microsoft runtime member hash mismatch")
+                versions = {info["version"] for info in approved.values()}
+                if versions != {"14.52.37029.0"}:
+                    raise RuntimeError("Unexpected RC4 Visual C++ runtime version")
+                library("msvc", "Microsoft Visual C++ Runtime", versions.pop(),
+                        "Exact embedded SHA256 matches authenticated Visual Studio Community 2026 VC145 x64 redistributable files; redistribution review pending")
+            else:
+                library("msvc", "Microsoft Visual C++ Runtime", None, "VCRUNTIME DLLs present; exact product version unverified; redistribution terms need review")
         if "ucrtbase.dll" in basenames:
             library("ucrt", "Microsoft Universal CRT", None, "ucrtbase.dll and API-set DLLs present; exact product version unverified; redistribution terms need review")
         relations.append({"ref": ref, "dependsOn": deps})
@@ -171,7 +186,7 @@ def generate(out: Path) -> None:
     bom["compositions"][0]["assemblies"].extend(refs)
     write_json(out / "SBOM-unsigned.cdx.json", bom)
 
-    build = document("HTL Security Toolkit portable build environment", "build-only")
+    build = document("HTL Security Toolkit portable build environment", "build-only", candidate)
     build["metadata"]["properties"].append(prop("scope-warning", "Installed build distributions are not automatically redistributed."))
     buildrefs = []
     for name, version in sorted(runtime["build_distributions"].items(), key=lambda item: item[0].lower()):
@@ -182,8 +197,9 @@ def generate(out: Path) -> None:
                                              purl=f"pkg:pypi/{normalized}@{version}"))
     build["dependencies"] = [{"ref": "htl-app", "dependsOn": buildrefs}]
     write_json(out / "build-sbom.cdx.json", build)
-    print(f"PASS: RC3 CycloneDX unsigned and build-environment SBOMs; {len(runtime['notices'])} notices verified.")
+    print(f"PASS: {candidate} CycloneDX unsigned and build-environment SBOMs; {len(runtime['notices'])} notices verified.")
 
 
 if __name__ == "__main__":
     generate(Path(sys.argv[1]).resolve(strict=True))
+
