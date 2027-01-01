@@ -53,6 +53,9 @@ def copy_notice(src: Path, dst: Path, notices: list[dict], root: Path,
 
 def main() -> None:
     out = Path(sys.argv[1]).resolve(strict=True)
+    candidate = sys.argv[2] if len(sys.argv) > 2 else "1.2-RC3"
+    if candidate not in ("1.2-RC3", "1.2-RC4"):
+        raise RuntimeError("Unexpected candidate")
     root = out / "third-party-licenses"
     root.mkdir()
     notices: list[dict] = []
@@ -142,7 +145,7 @@ def main() -> None:
         "executables": inventories,
     })
     write_json(out / "build-runtime.json", {
-        "candidate": "1.2-RC3",
+        "candidate": candidate,
         "python": sys.version,
         "architecture": "x64",
         "free_threaded": bool(sysconfig.get_config_var("Py_GIL_DISABLED")),
@@ -157,8 +160,9 @@ def main() -> None:
         "notices": notices,
         "notes": "Built from the recorded installed components. Build tool distributions are not necessarily embedded. Check archive inventory and upstream licenses before public distribution.",
     })
-    print(f"PASS: RC3 embedded archive inventory and {len(notices)} copied notices.")
+    print(f"PASS: {candidate} embedded archive inventory and {len(notices)} copied notices.")
 
 
 if __name__ == "__main__":
     main()
+
