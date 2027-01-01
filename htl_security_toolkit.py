@@ -1,4 +1,4 @@
-"""Hassan Tech Labs | Security Toolkit | v1.1.1 (Windows).
+"""Hassan Tech Labs | Security Toolkit | v1.2 (Windows).
 Read-only local baseline review. Python 3.10+; Windows PowerShell 5.1.
 """
 from __future__ import annotations
@@ -19,7 +19,7 @@ from typing import Any
 from report_tools import compare_baselines, export_summary, read_baseline, render_summary_json, share_summary
 from windows_process import system_powershell, run_powershell
 
-VERSION = "1.1.1"
+VERSION = "1.2"
 SECTIONS = {
     "system": ("System health", r"""
 $o = Get-CimInstance Win32_OperatingSystem

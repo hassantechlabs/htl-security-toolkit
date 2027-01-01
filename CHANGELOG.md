@@ -1,10 +1,13 @@
 # Changelog
 
-## Unreleased (v1.2 portable prototype)
+## 1.2 (release candidate, not published)
 
 - Add a dedicated full JSON comparison-baseline save action with explicit privacy confirmation, a suggested local reports directory, JSON-only output and protection against overwriting the selected earlier baseline.
 - Explain how to recover from selecting privacy-summary or comparison-report JSON, unsupported raw formats, unreadable JSON or mismatched demo/local modes.
 - Preserve privacy-minimized sharing as the default, full-report compatibility, and existing comparison schema. Add synthetic regression and GUI acceptance coverage.
+- Prepare portable Windows x64 GUI, CLI and validator using a pinned PyInstaller build tool; resolve Windows PowerShell via the OS system directory and restore frozen-runtime DLL search state around subprocess launches.
+- Set application and full-report markers to 1.2 while retaining compatibility with earlier full reports and schema 1 privacy exports. No collector or finding threshold changes.
+- Expand packaged acceptance to verify the exact version, previous report compatibility and distinct rejection errors. Unsigned candidate requires final manual and distribution review before stable publication.
 
 ## 1.1.1
 

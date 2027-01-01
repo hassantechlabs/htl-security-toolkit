@@ -179,12 +179,12 @@ class ReportToolsTests(unittest.TestCase):
             self.assertEqual(validate_json(self.report)['collected'],8)
             validate_html(self.report,p.read_text(encoding='utf-8'))
 
-    def test_v1_1_1_and_older_reports_are_compatible(self):
-        self.assertEqual(htl.VERSION, '1.1.1')
-        self.assertEqual(self.report['version'], '1.1.1')
+    def test_v1_2_and_older_reports_are_compatible(self):
+        self.assertEqual(htl.VERSION, '1.2')
+        self.assertEqual(self.report['version'], '1.2')
         self.assertEqual(validate_json(self.report)['collected'], 8)
-        self.assertEqual(share_summary(self.report)['source_version'], '1.1.1')
-        for version in ('1.0', '1.1-dev', '1.1'):
+        self.assertEqual(share_summary(self.report)['source_version'], '1.2')
+        for version in ('1.0', '1.1-dev', '1.1', '1.1.1'):
             with self.subTest(version=version):
                 older = copy.deepcopy(self.report)
                 older['version'] = version

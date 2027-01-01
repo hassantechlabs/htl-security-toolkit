@@ -11,7 +11,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-REPORT_VERSIONS = frozenset(("1.0", "1.1-dev", "1.1", "1.1.1"))
+REPORT_VERSIONS = frozenset(("1.0", "1.1-dev", "1.1", "1.1.1", "1.2"))
 SECTION_KEYS = ("system", "network", "connections", "firewall", "defender",
                 "antivirus", "startup", "processes")
 PROFILES = ("Domain", "Private", "Public")
@@ -64,7 +64,7 @@ def _validated_sections(report: Any) -> dict:
                              "Keep full baselines private.")
     if (not isinstance(report, dict) or not isinstance(report.get("version"), str)
             or report["version"] not in REPORT_VERSIONS):
-        raise ValueError("Expected a raw HTL v1.0, v1.1-dev, v1.1, or v1.1.1 baseline. "
+        raise ValueError("Expected a raw HTL v1.0, v1.1-dev, v1.1, v1.1.1, or v1.2 baseline. "
                          "Select a supported full JSON baseline created with Save comparison baseline "
                          "or Export full report (JSON).")
     if report.get("mode") not in ("demo", "local"):

@@ -1,10 +1,16 @@
-# Hassan Tech Labs | Security Toolkit v1.1.1
+# Hassan Tech Labs | Security Toolkit v1.2
 
-**Version 1.1.1 | MIT License.** See the [GitHub releases](https://github.com/hassantechlabs/htl-security-toolkit/releases) for published versions and release assets. A development-branch checkout is not a published release.
+**Version 1.2 release candidate | MIT License.** See the [GitHub releases](https://github.com/hassantechlabs/htl-security-toolkit/releases) for published versions and release assets. A development-branch checkout is not a published release.
 
 A local, read-only Windows endpoint configuration baseline and network inventory tool. This is not a malware scanner, an EDR product, a vulnerability scanner, a forensic toolkit, or a security certification.
 
 ## Quick start
+
+### Portable Windows x64 (release candidate)
+
+If evaluating the portable candidate, use a fresh extraction folder, verify the three executable hashes against `SHA256SUMS.txt`, and follow your organization's application policy. The standalone GUI (`HTL-Security-Toolkit.exe`), CLI (`HTL-Security-Toolkit-CLI.exe`) and validator (`HTL-Validate-Reports.exe`) do not require a separately installed Python runtime. Windows PowerShell is required for local collection. Candidate binaries are unsigned, intended for evaluation, and are not a stable release. Checksums verify integrity, not publisher identity. See [portable packaging](packaging/README.md) and the [v1.2 candidate release notes](docs/V1.2-RELEASE-NOTES.md). Do not bypass warnings or security policy.
+
+### Python source distribution
 
 Requirements: Windows 10/11, Windows PowerShell, and Python 3.10+ with Tkinter. Use a trusted Python and Windows PowerShell installation. Extract the source ZIP into a folder you trust and review it before running. No installer, third-party Python package, administrator elevation, cloud account, telemetry, or application-initiated network calls are required.
 
@@ -40,7 +46,7 @@ Each command performs an independent scan. To validate a matched HTML/JSON pair,
 py -3 .\validate_reports.py "path\to\report.json" --html "path\to\report.html"
 ```
 
-The validator checks report structure, findings, and matching rendered rows; it does not verify real-world security. The default validator accepts full v1.0, v1.1-dev, v1.1 and v1.1.1 reports. Use the separate `--privacy` mode for privacy summaries and comparisons. For a matched full pair, turn privacy-minimized export off, confirm the button reads **Export full report**, and save both formats from the same snapshot. The validator identifies mistakenly selected report types and missing JSON or HTML files without printing endpoint values.
+The validator checks report structure, findings, and matching rendered rows; it does not verify real-world security. The default validator accepts full v1.0, v1.1-dev, v1.1, v1.1.1 and v1.2 reports. Use the separate `--privacy` mode for privacy summaries and comparisons. For a matched full pair, turn privacy-minimized export off, confirm the button reads **Export full report**, and save both formats from the same snapshot. The validator identifies mistakenly selected report types and missing JSON or HTML files without printing endpoint values.
 
 ### Privacy-minimized reporting (new in v1.1)
 
@@ -64,7 +70,7 @@ py -3 .\validate_reports.py .\HTL-Share-Summary.json --html .\HTL-Share-Summary.
 ```
 
 Omit `--output` to print the privacy JSON to stdout. Offline conversion accepts full v1.0,
-v1.1-dev, v1.1 and v1.1.1 JSON files up to 8 MiB and refuses to overwrite the source baseline
+v1.1-dev, v1.1, v1.1.1 and v1.2 JSON files up to 8 MiB and refuses to overwrite the source baseline
 (including links to the same file). Do not combine `--redact-from` with scanning or comparison flags.
 The GUI still defaults to privacy mode and requires confirmation for full exports;
 suggested privacy/comparison filenames no longer include timestamps.
@@ -76,7 +82,7 @@ or a comparison. Both files are limited to 8 MiB for this mode. It verifies stru
 allowlisting and exact rendered content, not the accuracy of a source scan, the identity
 of the workstation or proof of anonymity. A privacy summary retains controlled statuses
 and availability, not full finding text, drive-level details, inventory, or exact timestamps.
-It cannot replace the original private baseline for detailed troubleshooting. Older toolkit versions may reject reports labeled 1.1.1; use the current validator for older and current exports.
+It cannot replace the original private baseline for detailed troubleshooting. Older toolkit versions may reject reports labeled 1.2; use the current validator for older and current exports.
 
 ### Baseline comparison (new in v1.1)
 
@@ -114,7 +120,7 @@ An organization may restrict some queries. Do not change settings or bypass acce
 
 ## Privacy and limitations
 
-Actual reports may include device models, internal network settings and startup locations. Export privately; never attach raw reports to public GitHub issues or social media. Report bugs using demo mode or sanitized fixtures. The toolkit is a Python source distribution, not a signed Windows executable or installer. Live collection is Windows-only; Linux and macOS are not supported for live collection.
+Actual reports may include device models, internal network settings and startup locations. Export privately; never attach raw reports to public GitHub issues or social media. Report bugs using demo mode or sanitized fixtures. The toolkit is available as Python source; the portable Windows x64 candidate is an unsigned standalone evaluation build, not an installer. Live collection is Windows-only; Linux and macOS are not supported for live collection.
 
 ## Validation
 
@@ -127,6 +133,8 @@ Run the tests locally with:
 ```powershell
 py -3 -m unittest discover -v
 ```
+
+For v1.2, see the [candidate acceptance plan](docs/V1.2-ACCEPTANCE-PLAN.md).
 
 For v1.1.1, see the [release notes](docs/V1.1.1-RELEASE-NOTES.md) and [acceptance record](docs/V1.1.1-ACCEPTANCE-RESULTS.md).
 
@@ -142,5 +150,5 @@ Distributed under the [MIT License](LICENSE). The software is provided as-is, wi
 
 - v1.1: privacy-minimized reporting, baseline comparison/export and findings filtering.
 - v1.1.1: offline redaction, strict privacy export validation and filename minimization.
-- v1.2: maintenance and baseline usability improvements. Active connectivity probes belong in the separate planned HTL Network Diagnostics project.
+- v1.2: portable Windows x64 candidate, explicit full comparison baseline save, actionable comparison errors, and backwards-compatible validation. Active connectivity probes belong in the separate planned HTL Network Diagnostics project.
 - v2: explore native Linux and macOS collectors.

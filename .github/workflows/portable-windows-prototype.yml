@@ -1,4 +1,4 @@
-name: Portable Windows prototype
+name: Portable Windows v1.2 release candidate
 on:
   push:
     branches:
@@ -21,7 +21,7 @@ jobs:
           architecture: 'x64'
       - name: Source unit tests
         run: python -m unittest discover -v
-      - name: Build portable prototype
+      - name: Build portable release candidate
         shell: pwsh
         run: .\packaging\Build-Portable.ps1 -OutputDirectory .\portable-prototype
       - name: Synthetic executable acceptance
@@ -30,12 +30,14 @@ jobs:
       - name: Upload development artifacts only
         uses: actions/upload-artifact@v4
         with:
-          name: HTL-Portable-Windows-x64-PROTOTYPE
+          name: HTL-Portable-Windows-x64-v1.2-RC
           path: |
             portable-prototype/*.exe
             portable-prototype/SHA256SUMS.txt
             portable-prototype/build-dependencies.txt
             portable-prototype/LICENSE
-            portable-prototype/PORTABLE-PROTOTYPE.md
+            portable-prototype/PORTABLE-RELEASE-CANDIDATE.md
+            portable-prototype/V1.2-RELEASE-NOTES.md
+            portable-prototype/V1.2-ACCEPTANCE-PLAN.md
           if-no-files-found: error
           retention-days: 7
