@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import struct
@@ -68,6 +69,18 @@ def run(*args, capture=False, env=None):
     ).stdout
 
 
+def valid_microsoft_runtime_signature(meta):
+    """Require Windows-trusted signing, exact release version and Microsoft identity."""
+    publishers = {"Microsoft Corporation", "Microsoft Windows Software Compatibility Publisher"}
+    return (
+        meta.get("Version") == VERSION
+        and meta.get("Status") == "Valid"
+        and meta.get("Publisher") in publishers
+        and meta.get("SignatureType") in {"Authenticode", "Catalog"}
+        and bool(re.search(r"(?:^|,\s*)O=Microsoft Corporation(?:,|$)", meta.get("Subject", ""), re.IGNORECASE))
+    )
+
+
 def validate_redist(redist):
     """Read Microsoft file version, Authenticode state, and exact SHA256."""
     ps = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
@@ -82,6 +95,9 @@ $s = Get-AuthenticodeSignature -LiteralPath $p
   Publisher = if ($s.SignerCertificate) {
     $s.SignerCertificate.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName,$false)
   } else { '' }
+  Subject = if ($s.SignerCertificate) { $s.SignerCertificate.Subject } else { '' }
+  Issuer = if ($s.SignerCertificate) { $s.SignerCertificate.Issuer } else { '' }
+  SignatureType = [string]$s.SignatureType
 } | ConvertTo-Json -Compress
 """
     record = {}
@@ -92,12 +108,13 @@ $s = Get-AuthenticodeSignature -LiteralPath $p
             raise RuntimeError(f"Not a Windows x64 DLL: {name}")
         meta = json.loads(run(ps, "-NoProfile", "-NonInteractive", "-Command", command,
                               capture=True, env={**os.environ, "HTL_REDIST_FILE": str(p)}))
-        if (meta["Version"] != VERSION or meta["Status"] != "Valid"
-                or meta["Publisher"] != "Microsoft Corporation"):
+        if not valid_microsoft_runtime_signature(meta):
             raise RuntimeError(f"Unexpected runtime version or signature: {name}: {meta}")
         record[name] = {"version": meta["Version"], "publisher": meta["Publisher"],
-                        "authenticode": meta["Status"], "sha256": digest(p)}
-        print(f"PASS: Microsoft {name} {VERSION} {record[name]['sha256']}", flush=True)
+                        "authenticode": meta["Status"], "signature_type": meta["SignatureType"],
+                        "signer_subject": meta["Subject"], "signer_issuer": meta["Issuer"],
+                        "sha256": digest(p)}
+        print(f"PASS: Microsoft {name} {VERSION}; {meta['Publisher']} ({meta['SignatureType']}); SHA256 {record[name]['sha256']}", flush=True)
     return record
 
 
