@@ -1,14 +1,27 @@
 # Hassan Tech Labs | Security Toolkit v1.2
 
-**Version 1.2 release candidate | MIT License.** See the [GitHub releases](https://github.com/hassantechlabs/htl-security-toolkit/releases) for published versions and release assets. A development-branch checkout is not a published release.
+**Version 1.2 | MIT-licensed HTL source.** See the [GitHub releases](https://github.com/hassantechlabs/htl-security-toolkit/releases) for published versions and release assets. A development-branch checkout is not a published release.
 
 A local, read-only Windows endpoint configuration baseline and network inventory tool. This is not a malware scanner, an EDR product, a vulnerability scanner, a forensic toolkit, or a security certification.
+
+## Latest release: v1.2
+
+[**View HTL Security Toolkit v1.2 (MIT-licensed source)**](https://github.com/hassantechlabs/htl-security-toolkit/releases/tag/v1.2)
+
+The public release provides the HTL project source and documentation under the [MIT License](LICENSE). It does not include a downloadable Windows executable or installer.
+
+### Digital code signing and release verification
+
+- The private Windows x64 v1.2 RC4 acceptance build includes three executables (GUI, CLI and report validator), all digitally signed using Microsoft Artifact Signing and timestamped.
+- Authenticode signatures, publisher identity, timestamps, file hashes and the signed software bill of materials (SBOM) were verified. The maintainer completed regression and live baseline acceptance on two authorized Windows workstations.
+- Public binary distribution remains pending final third-party runtime redistribution and licensing review. The MIT license applies to the HTL project source; it does not grant rights to redistribute third-party runtime components.
+- Signing and acceptance testing support publisher and integrity verification, but are not an independent security audit, a guarantee of safety or Microsoft endorsement.
 
 ## Quick start
 
 ### Portable Windows x64 (release candidate)
 
-If evaluating the portable candidate, use a fresh extraction folder, verify the three executable hashes against `SHA256SUMS.txt`, and follow your organization's application policy. The standalone GUI (`HTL-Security-Toolkit.exe`), CLI (`HTL-Security-Toolkit-CLI.exe`) and validator (`HTL-Validate-Reports.exe`) do not require a separately installed Python runtime. Windows PowerShell is required for local collection. Candidate binaries are unsigned, intended for evaluation, and are not a stable release. Checksums verify integrity, not publisher identity. See [portable packaging](packaging/README.md) and the [v1.2 candidate release notes](docs/V1.2-RELEASE-NOTES.md). Do not bypass warnings or security policy.
+The private RC4 acceptance kit contains the standalone GUI (`HTL-Security-Toolkit.exe`), CLI (`HTL-Security-Toolkit-CLI.exe`) and validator (`HTL-Validate-Reports.exe`). It has a bundled Python runtime; Windows PowerShell is required for local collection. All three RC4 executables were code-signed and timestamped and passed signature verification. The public GitHub release is source-only. See [portable packaging](packaging/README.md) for development context and the [v1.2 release notes](docs/V1.2-RELEASE-NOTES.md) for acceptance status. Do not bypass security warnings or policy.
 
 ### Python source distribution
 
@@ -120,7 +133,7 @@ An organization may restrict some queries. Do not change settings or bypass acce
 
 ## Privacy and limitations
 
-Actual reports may include device models, internal network settings and startup locations. Export privately; never attach raw reports to public GitHub issues or social media. Report bugs using demo mode or sanitized fixtures. The toolkit is available as Python source; the portable Windows x64 candidate is an unsigned standalone evaluation build, not an installer. Live collection is Windows-only; Linux and macOS are not supported for live collection.
+Actual reports may include device models, internal network settings and startup locations. Export privately; never attach raw reports to public GitHub issues or social media. Report bugs using demo mode or sanitized fixtures. The published toolkit is available as MIT-licensed Python source. Signed Windows x64 RC4 executables were tested privately; public binary distribution remains pending final licensing review. Live collection is Windows-only; Linux and macOS are not supported for live collection.
 
 ## Validation
 
@@ -150,5 +163,5 @@ Distributed under the [MIT License](LICENSE). The software is provided as-is, wi
 
 - v1.1: privacy-minimized reporting, baseline comparison/export and findings filtering.
 - v1.1.1: offline redaction, strict privacy export validation and filename minimization.
-- v1.2: portable Windows x64 candidate, explicit full comparison baseline save, actionable comparison errors, and backwards-compatible validation. Active connectivity probes belong in the separate planned HTL Network Diagnostics project.
+- v1.2: portable Windows x64 candidate, explicit full comparison baseline save, actionable comparison errors, and backwards-compatible validation. Active connectivity probes belong in the separate [HTL Network Diagnostics project](https://github.com/hassantechlabs/htl-network-diagnostics).
 - v2: explore native Linux and macOS collectors.
