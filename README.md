@@ -1,8 +1,23 @@
-# Hassan Tech Labs | Security Toolkit v1.1.1
+# Hassan Tech Labs | Security Toolkit
 
-**Version 1.1.1 | MIT License.** See the [GitHub releases](https://github.com/hassantechlabs/htl-security-toolkit/releases) for published versions and release assets. A development-branch checkout is not a published release.
+**Latest public release: v1.2 | MIT License.** See the [GitHub releases](https://github.com/hassantechlabs/htl-security-toolkit/releases) for published versions and release assets. A development-branch checkout is not a published release.
 
 A local, read-only Windows endpoint configuration baseline and network inventory tool. This is not a malware scanner, an EDR product, a vulnerability scanner, a forensic toolkit, or a security certification.
+
+## Latest release: v1.2
+
+[**View HTL Security Toolkit v1.2 (MIT-licensed source)**](https://github.com/hassantechlabs/htl-security-toolkit/releases/tag/v1.2)
+
+The public release provides the HTL project source and documentation under the [MIT License](LICENSE). It does not include a downloadable Windows executable or installer.
+
+### Digital code signing and release verification
+
+- The private Windows x64 v1.2 RC4 acceptance build includes three executables (GUI, CLI and report validator), all digitally signed using Microsoft Artifact Signing and timestamped.
+- Authenticode signatures, publisher identity, timestamps, file hashes and the signed software bill of materials (SBOM) were verified. The maintainer completed regression and live baseline acceptance on two authorized Windows workstations.
+- Public binary distribution remains pending final third-party runtime redistribution and licensing review. The MIT license applies to the HTL project source; it does not grant rights to redistribute third-party runtime components.
+- Signing and acceptance testing support publisher and integrity verification, but are not an independent security audit, a guarantee of safety or Microsoft endorsement.
+
+The **main branch** checkout documented below is v1.1.1. Use the linked v1.2 tag for the current published source release.
 
 ## Quick start
 
@@ -141,5 +156,5 @@ Distributed under the [MIT License](LICENSE). The software is provided as-is, wi
 
 - v1.1: privacy-minimized reporting, baseline comparison/export and findings filtering.
 - v1.1.1: offline redaction, strict privacy export validation and filename minimization.
-- v1.2: maintenance and baseline usability improvements. Active connectivity probes belong in the separate planned HTL Network Diagnostics project.
+- v1.2: maintenance and baseline usability improvements. Active connectivity probes belong in the separate [HTL Network Diagnostics project](https://github.com/hassantechlabs/htl-network-diagnostics).
 - v2: explore native Linux and macOS collectors.
